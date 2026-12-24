@@ -23,11 +23,12 @@ Apply this skill alongside root `AGENTS.md` and `embedded-orchestrator` when wor
 
 | Deliverable | Primary Owner | Reviewer | Tooling / Plugins |
 |---|---|---|---|
-| HARA, Safety Goals, FSC/TSC, FTTI | `@Automotive` | `@Safety_Security` | `egm` (Elephant draft → Goldfish cold review before `GATE 1`) |
-| TARA, SecOC, HSM, Secure Boot | `@Safety_Security` | `@Architect` | `egm` Goldfish adversarial review, `embedded-workspace-mcp` |
-| Pin-mux, clock tree, crystal, EMC, AEC-Q | `@Hardware_Liaison` | `@Firmware` | Verified TRM/schematic only (Zero Hallucination) |
-| CAN/UDS/DTC/E2E core & MCAL adapters | `@Firmware` | `@Validation` | `superpowers:test-driven-development`, `egm-lite` |
-| Host & HIL verification | `@Validation` | `@Safety_Security` | GoogleTest/GMock, Valgrind, CAPL / `python-can`, Vector CANoe |
+| HARA, Safety Goals, FSC/TSC, FTTI | `@Automotive` | `@Safety_Security` | `egm` (Elephant draft → Goldfish cold review before `GATE 1`), `superpowers` |
+| TARA, SecOC, HSM, Secure Boot | `@Safety_Security` | `@Architect` | `egm` Goldfish adversarial review, `embedded-workspace-mcp`, `github` |
+| Pin-mux, clock tree, crystal, EMC, AEC-Q, EV chemistry | `@Hardware_Liaison` | `@Firmware` | Verified TRM/schematic; on-demand `chemistry` (EV BMS electrolyte/thermal-runaway gas analytes) |
+| CAN/UDS/DTC/E2E core, MCAL adapters, R&D | `@Firmware` | `@Validation` | `superpowers`, `egm-lite`; on-demand `scientific-literature` (`arxiv`/`paper-processing` for BMS/CAN-IDS/safety R&D) |
+| AAOS companion & fleet telematics backend | `@Automotive` | `@Safety_Security` | On-demand `android-cli-plugin` (AAOS), `google-cloud-agy-remote-beta` (telematics/Maps) |
+| Host & HIL verification | `@Validation` | `@Safety_Security` | GoogleTest/GMock, Valgrind, CAPL / `python-can`, Vector CANoe, `github` CI |
 
 ## Verification & HIL Checklist
 

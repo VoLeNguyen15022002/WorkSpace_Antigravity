@@ -23,11 +23,12 @@ Apply this skill alongside root `AGENTS.md` and `embedded-orchestrator` when wor
 
 | Deliverable | Primary Owner | Reviewer | Tooling / Plugins |
 |---|---|---|---|
-| Power (µA), battery & monthly data budgets | `@IoT_EdgeAI` | `@Hardware_Liaison` | Quantified table in `docs/` |
-| Secure Boot, flash enc, TLS/mTLS, A/B OTA | `@Safety_Security` | `@IoT_EdgeAI` | `egm` (Elephant spec → Goldfish cold review before `GATE 1`) |
-| Cloud backend / companion app (if requested) | `@IoT_EdgeAI` | `@Safety_Security` | `google-cloud-agy-remote-beta`, `android-cli-plugin` |
-| Drivers, backoff reconnect, TinyML arena | `@Firmware` | `@Validation` | `superpowers:test-driven-development`, `egm-lite` |
-| Fault-injection & power-loss testing | `@Validation` | `@Safety_Security` | GoogleTest/GMock, Valgrind, `pytest` |
+| Power (µA), battery & monthly data budgets | `@IoT_EdgeAI` | `@Hardware_Liaison` | Quantified table in `docs/`; on-demand `chemistry` (gas/environmental sensor analytes) |
+| Secure Boot, flash enc, TLS/mTLS, A/B OTA | `@Safety_Security` | `@IoT_EdgeAI` | `egm` (Elephant spec → Goldfish cold review before `GATE 1`), `superpowers`, `github` |
+| Cloud backend, Maps/GPS & companion app | `@IoT_EdgeAI` | `@Safety_Security` | `google-cloud-agy-remote-beta` (Cloud Run, Firestore, Auth, Maps/GPS), `android-cli-plugin` (BLE/Wi-Fi app) |
+| Drivers, backoff reconnect, TinyML & R&D | `@Firmware` | `@Validation` | `superpowers`, `egm-lite`; on-demand `scientific-literature` (`arxiv`/`dataset-curator`/`paper-processing` for TinyML; `pubmed`/`clinical-trials` for Med-IoT), `science-overview` |
+| Regulated Med-IoT / Bio-IoT (when in scope) | `@IoT_EdgeAI` | `@Safety_Security` | On-demand `chemistry` (`openfda-database` 510(k)/recalls), `genomics` (bio-IoT / point-of-care diagnostics) |
+| Fault-injection & power-loss testing | `@Validation` | `@Safety_Security` | GoogleTest/GMock, Valgrind, `pytest`, `github` CI |
 
 ## Reliability & Security Checklist
 
