@@ -26,7 +26,8 @@ jobs:
             cppcheck \
             valgrind \
             binutils \
-            python3
+            python3 \
+            python3-pytest
 
       - name: Run full host verification gate
         run: bash scripts/verify_host.sh

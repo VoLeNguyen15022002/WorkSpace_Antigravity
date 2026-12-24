@@ -1,5 +1,9 @@
 build/
 .cache/
+.pytest_cache/
+__pycache__/
+*.pyc
 compile_commands.json
+graphify-out/
 *.swp
 .DS_Store

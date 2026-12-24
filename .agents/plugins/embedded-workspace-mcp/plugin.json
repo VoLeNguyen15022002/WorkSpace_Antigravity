@@ -1,0 +1,4 @@
+{
+  "name": "embedded-workspace-mcp",
+  "description": "Read-only, zero-secret Stdio MCP server providing structured project discovery, memory footprint, traceability audit, and governance hygiene tools for the HYBRID Embedded AI Team."
+}

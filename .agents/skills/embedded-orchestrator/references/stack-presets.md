@@ -1,6 +1,6 @@
 # Hardware & SDK Stack Presets
 
-Core business logic and HAL interfaces (`firmware/hal/include/hal/*.h`) stay **MCU-agnostic and vendor-SDK-free**. Select or customize a preset only when a customer locks their target hardware and SDK.
+Core business logic and HAL interfaces (`shared/firmware/hal/include/hal/*.h`, `platform_projects/{automotive,iot}/firmware/hal/include/`) stay **MCU-agnostic and vendor-SDK-free**. Select or customize a preset only when a customer locks their target hardware and SDK.
 
 ---
 
@@ -19,7 +19,7 @@ Core business logic and HAL interfaces (`firmware/hal/include/hal/*.h`) stay **M
 When a customer provides a specific MCU/SoC and SDK, **do not modify core HAL contracts** unless extending a documented platform-neutral capability:
 
 1. **Inspect exact vendor headers & SDK version** present in the repo/toolchain before writing a single line of adapter code (Zero-Hallucination rule).
-2. **Create `firmware/adapters/<mcu_sdk>/`** containing:
+2. **Copy `shared/firmware/adapters/target_stub/` into `customer_projects/<domain>/<project>/firmware/adapters/<mcu_sdk>/`** (or `platform_projects/<domain>/firmware/adapters/<mcu_sdk>/` for platform boards) containing:
    - `CMakeLists.txt` (or SDK component manifest such as ESP-IDF `idf_component_register` / Zephyr `zephyr_library`).
    - Implementations of `hal_clock_if_t`, `hal_watchdog_if_t`, `hal_nvm_if_t`, and `hal_comm_if_t`.
    - `README.md` documenting exact SDK version, pin-mux/clock assumptions, interrupt priorities, linker/partition offsets, and hardware verification status.

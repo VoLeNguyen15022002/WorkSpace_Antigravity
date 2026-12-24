@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "embedded-workspace": {
+      "command": "python3",
+      "args": [".agents/plugins/embedded-workspace-mcp/scripts/embedded_mcp_server.py"],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}

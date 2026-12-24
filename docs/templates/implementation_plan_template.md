@@ -31,7 +31,7 @@
 
 ## 4. Component Architecture, State Machine & HAL Boundary
 
-- Insert Mermaid `flowchart` showing layers and portability boundary (`firmware/core` -> `firmware/hal` <- `adapters`).
+- Insert Mermaid `flowchart` showing layers and portability boundary (`shared/firmware/core` & `platform_projects/<domain>` -> `hal` <- `adapters`).
 - Insert Mermaid `stateDiagram-v2` showing states, transitions, timeouts, and fail-safe state.
 - Document every C11/C17 HAL interface contract, timeout parameter, and error code.
 - Answer: *"What changes if we switch MCU family?"*
