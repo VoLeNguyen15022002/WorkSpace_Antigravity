@@ -1,0 +1,11 @@
+# ESP32-C3 4 MiB Dual-Bank OTA Partition Table (Secure Boot V2 offset @ 0x10000)
+# NOTE: NO 'factory' or 'test' partition (required for ESP-IDF anti-rollback).
+# Verify exact offsets against target ESP-IDF v5.3/v5.4 LTS bootloader size [REQUIRES HARDWARE HIL].
+# Name,   Type, SubType, Offset,   Size,     Flags
+nvs,      data, nvs,     0x11000,  0x6000,
+otadata,  data, ota,     0x17000,  0x2000,
+phy_init, data, phy,     0x19000,  0x1000,
+ota_0,    app,  ota_0,   0x20000,  0x1C0000,
+ota_1,    app,  ota_1,   0x1E0000, 0x1C0000,
+boot_nvm, data, nvs,     0x3A0000, 0x10000,
+nvs_keys, data, nvs_keys,0x3B0000, 0x1000,   encrypted
