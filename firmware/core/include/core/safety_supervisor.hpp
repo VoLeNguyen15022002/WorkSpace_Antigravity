@@ -147,7 +147,7 @@ struct SupervisorTelemetry {
  * fault latching.
  */
 class SafetySupervisor {
-  public:
+   public:
     SafetySupervisor() noexcept = default;
     ~SafetySupervisor() noexcept = default;
 
@@ -209,7 +209,7 @@ class SafetySupervisor {
     /** @brief Returns a value copy of current diagnostic telemetry. */
     [[nodiscard]] SupervisorTelemetry telemetry() const noexcept;
 
-  private:
+   private:
     SupervisorHal hal_{};
     SupervisorConfig config_{};
     SupervisorTelemetry telemetry_{};

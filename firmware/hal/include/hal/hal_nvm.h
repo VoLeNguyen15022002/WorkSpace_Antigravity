@@ -37,11 +37,8 @@ extern "C" {
  * @param out_len Receives exact number of bytes read on success.
  * @return HAL_OK on success or an explicit error code.
  */
-typedef hal_status_t (*hal_nvm_read_fn)(void* ctx,
-                                                      uint16_t record_id,
-                                                      uint8_t* out_buf,
-                                                      size_t buf_cap,
-                                                      size_t* out_len);
+typedef hal_status_t (*hal_nvm_read_fn)(
+    void* ctx, uint16_t record_id, uint8_t* out_buf, size_t buf_cap, size_t* out_len);
 
 /**
  * @brief Writes a bounded record to non-volatile memory within a timeout.
@@ -52,11 +49,8 @@ typedef hal_status_t (*hal_nvm_read_fn)(void* ctx,
  * @param timeout_ms Mandatory maximum write timeout in milliseconds (> 0).
  * @return HAL_OK on success or an explicit error code.
  */
-typedef hal_status_t (*hal_nvm_write_fn)(void* ctx,
-                                                       uint16_t record_id,
-                                                       const uint8_t* data,
-                                                       size_t data_len,
-                                                       uint32_t timeout_ms);
+typedef hal_status_t (*hal_nvm_write_fn)(
+    void* ctx, uint16_t record_id, const uint8_t* data, size_t data_len, uint32_t timeout_ms);
 
 /**
  * @brief Flags the active boot slot invalid and requests atomic A/B rollback.

@@ -1,0 +1,32 @@
+name: Host Verification CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify-host:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install host toolchain and analyzers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            ninja-build \
+            gcc \
+            g++ \
+            clang \
+            clang-tidy \
+            clang-format \
+            cppcheck \
+            valgrind \
+            binutils \
+            python3
+
+      - name: Run full host verification gate
+        run: bash scripts/verify_host.sh

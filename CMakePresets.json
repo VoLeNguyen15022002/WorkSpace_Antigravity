@@ -16,7 +16,8 @@
         "CMAKE_C_COMPILER": "gcc",
         "CMAKE_CXX_COMPILER": "g++",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "EMBEDDED_ENABLE_SANITIZERS": "ON"
+        "EMBEDDED_ENABLE_SANITIZERS": "ON",
+        "EMBEDDED_BUILD_TESTS": "ON"
       }
     },
     {
@@ -29,7 +30,8 @@
         "CMAKE_C_COMPILER": "gcc",
         "CMAKE_CXX_COMPILER": "g++",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "EMBEDDED_ENABLE_SANITIZERS": "OFF"
+        "EMBEDDED_ENABLE_SANITIZERS": "OFF",
+        "EMBEDDED_BUILD_TESTS": "ON"
       }
     },
     {
@@ -42,7 +44,8 @@
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "EMBEDDED_ENABLE_SANITIZERS": "OFF"
+        "EMBEDDED_ENABLE_SANITIZERS": "OFF",
+        "EMBEDDED_BUILD_TESTS": "ON"
       }
     }
   ],
@@ -58,6 +61,29 @@
     {
       "name": "host-clang",
       "configurePreset": "host-clang"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "host-debug",
+      "configurePreset": "host-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "host-release",
+      "configurePreset": "host-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "host-clang",
+      "configurePreset": "host-clang",
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }

@@ -29,6 +29,5 @@ bool hal_contract_c11_verify(const hal_clock_if_t* clock,
                              const hal_comm_if_t* comm,
                              hal_status_t status) {
     return hal_status_is_ok(status) && hal_clock_is_valid(clock) &&
-           hal_watchdog_is_valid(watchdog) && hal_nvm_is_valid(nvm) &&
-           hal_comm_is_valid(comm);
+           hal_watchdog_is_valid(watchdog) && hal_nvm_is_valid(nvm) && hal_comm_is_valid(comm);
 }

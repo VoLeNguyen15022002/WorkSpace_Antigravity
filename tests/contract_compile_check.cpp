@@ -35,13 +35,13 @@ static_assert(std::is_default_constructible_v<SafetySupervisor>,
               "SafetySupervisor must be default-constructible");
 
 using CrcFn = std::uint32_t (*)(const std::uint8_t*, std::size_t) noexcept;
-using SerializeFn =
-    hal_status_t (*)(const BootHealthRecord&, std::uint8_t*, std::size_t) noexcept;
-using DeserializeFn =
-    hal_status_t (*)(const std::uint8_t*, std::size_t, BootHealthRecord&) noexcept;
+using SerializeFn = hal_status_t (*)(const BootHealthRecord&, std::uint8_t*, std::size_t) noexcept;
+using DeserializeFn = hal_status_t (*)(const std::uint8_t*,
+                                       std::size_t,
+                                       BootHealthRecord&) noexcept;
 
-using InitFn =
-    hal_status_t (SafetySupervisor::*)(const SupervisorHal&, const SupervisorConfig&) noexcept;
+using InitFn = hal_status_t (SafetySupervisor::*)(const SupervisorHal&,
+                                                  const SupervisorConfig&) noexcept;
 using SelfTestFn = hal_status_t (SafetySupervisor::*)() noexcept;
 using TickFn = hal_status_t (SafetySupervisor::*)() noexcept;
 using ReportFaultFn = hal_status_t (SafetySupervisor::*)(FaultCode) noexcept;

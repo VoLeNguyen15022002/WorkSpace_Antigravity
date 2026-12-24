@@ -35,10 +35,10 @@ extern "C" {
  * @return HAL_OK on success or an explicit error code.
  */
 typedef hal_status_t (*hal_comm_send_fn)(void* ctx,
-                                                       uint32_t channel_id,
-                                                       const uint8_t* payload,
-                                                       size_t payload_len,
-                                                       uint32_t timeout_ms);
+                                         uint32_t channel_id,
+                                         const uint8_t* payload,
+                                         size_t payload_len,
+                                         uint32_t timeout_ms);
 
 /**
  * @brief Receives a bounded frame payload within timeout_ms.
@@ -51,11 +51,11 @@ typedef hal_status_t (*hal_comm_send_fn)(void* ctx,
  * @return HAL_OK on success, HAL_ERR_TIMEOUT on expiry, or another error code.
  */
 typedef hal_status_t (*hal_comm_recv_fn)(void* ctx,
-                                                       uint32_t* out_channel_id,
-                                                       uint8_t* out_buf,
-                                                       size_t buf_cap,
-                                                       size_t* out_len,
-                                                       uint32_t timeout_ms);
+                                         uint32_t* out_channel_id,
+                                         uint8_t* out_buf,
+                                         size_t buf_cap,
+                                         size_t* out_len,
+                                         uint32_t timeout_ms);
 
 /**
  * @brief Communication transport HAL virtual table.
