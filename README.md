@@ -48,10 +48,10 @@ bash scripts/new_customer_project.sh iot demo_sensor
 ## Plugins & Elephant-Goldfish Model (`egm`)
 
 - **Connected plugins — Core, Cloud & Mobile:** `superpowers`, `github`, `google-cloud-agy-remote-beta` (IoT/telematics backend, Maps/GPS), `android-cli-plugin` (companion apps & AAOS).
-- **Connected plugins — R&D, Sensing & Med-IoT (on-demand):** `scientific-literature` (TinyML/BMS/CAN-IDS/spec PDF extraction & Med-IoT), `chemistry` (EV BMS/gas sensors & `openfda-database`), `genomics` (bio-IoT / diagnostics), `science-overview` (discovery).
+- **Connected plugins — R&D, Sensing & Med-IoT (on-demand):** `scientific-literature` (TinyML/BMS/CAN-IDS/spec PDF extraction & Med-IoT incl. `openfda-database`), `chemistry` (EV BMS electrolyte/off-gas & gas sensors), `genomics` (bio-IoT / diagnostics), `science-overview` (discovery).
 - **Workspace MCP plugin:** `.agents/plugins/embedded-workspace-mcp/` (`list_workspace_projects`, `check_memory_footprint`, `audit_traceability`, `check_governance_hygiene`).
-- **EGM (`google/elephant-goldfish-model`):** Enable `egm` from the Antigravity Plugins UI (or run `agy plugin install https://github.com/google/elephant-goldfish-model` on Desktop/CLI). Never copy only EGM's `skills/` directory manually. Use Elephant draft → Goldfish cold review before `GATE 1`, `egm-lite` during small iterations, and drift check before `GATE 3`.
-- **Graphify (`graphify`):** Enable `graphify` from the Antigravity Plugins UI (hosted OAuth MCP `https://api.graphify.com/mcp`) or install local stdio `graphify-mcp` (`uv tool install "graphifyy[mcp]"`). Used for codebase knowledge graph discovery, blast-radius analysis, isolation audits, and PR impact review (`EXTRACTED` vs `INFERRED` edges).
+- **EGM (`google/elephant-goldfish-model`):** Enable `egm` from the Antigravity Plugins UI (or run `agy plugin install https://github.com/google/elephant-goldfish-model` on Desktop/CLI). Never copy only EGM's `skills/` directory manually. Use Elephant (`egm-brainstorm`/`egm-draft`) → Goldfish (`egm-review`/`egm-resolve`) before `GATE 1`, `egm-review-loop` for document/spec review loops, and `egm-drift-report` before `GATE 3`.
+- **Graphify (`graphify`):** Enable the official hosted plugin from the Antigravity Plugins UI (or `agy plugin install https://github.com/Graphify-Labs/graphify-antigravity`, Streamable HTTP MCP `https://api.graphify.com/mcp`; verify `resolved: semantic` & snapshot freshness), or install the separate local CLI `graphify-mcp` (`uv tool install "graphifyy[mcp]"`). Used for codebase knowledge graph discovery, blast-radius analysis, isolation audits, and PR impact review.
 
 ## Starting a New Customer Project
 

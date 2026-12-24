@@ -14,10 +14,12 @@ Use this guide when a customer project requires connecting external **Model Cont
 
 Defined in `.agents/plugins/embedded-workspace-mcp/mcp_config.json` (Stdio, Python 3.12 stdlib, read-only).
 
+Note: the connected `scientific-literature` plugin also bundles managed local Node Stdio sidecar MCP servers (`citations_viewer_mcp`, `dataset_viewer`) automatically — no manual `mcp_config.json` entry is needed.
+
 ### 2. Graphify Codebase Knowledge Graph (`graphify`)
 
-- **Hosted Streamable HTTP (recommended, OAuth via Antigravity Plugins UI — no secrets committed):**
-  Connect the official `graphify` plugin or add the remote Streamable HTTP endpoint:
+- **Hosted Streamable HTTP (official plugin, OAuth — no secrets committed):**
+  Install via the Antigravity Plugins UI or `agy plugin install https://github.com/Graphify-Labs/graphify-antigravity`. Avoid adding a duplicate manual entry if the plugin is already installed. For a standalone remote config, `"url"` is canonical in Antigravity `mcp_config.json` (legacy `"serverUrl"` is also accepted):
 
 ```json
 {
@@ -29,7 +31,9 @@ Defined in `.agents/plugins/embedded-workspace-mcp/mcp_config.json` (Stdio, Pyth
 }
 ```
 
-- **Local Stdio mode (no account required):** Install via `uv tool install "graphifyy[mcp]"` and point `graphify-mcp` at your local `graphify-out/` graph (ignored via `.gitignore`). Always verify `INFERRED` edges directly against source files before modifying safety-critical code.
+  **Hosted caveats:** `graphify_node` can return `resolved: semantic` (verify exact symbol matches directly against source), indexed snapshots may lag the checked-out branch or uncommitted edits, `set_workspace`/`remember` have persistent/scope effects, and never put secrets in hosted queries.
+
+- **Local Stdio mode (separate open-source CLI, no account required):** Install `Graphify-Labs/graphify` via `uv tool install "graphifyy[mcp]"` and point `graphify-mcp` at your local `graphify-out/` graph (ignored via `.gitignore`). Always verify `INFERRED` edges directly against source files before modifying safety-critical code.
 
 ### 3. Documentation Lookup (`context7` — Streamable HTTP)
 
