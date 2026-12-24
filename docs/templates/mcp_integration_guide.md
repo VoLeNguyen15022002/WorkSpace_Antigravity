@@ -14,7 +14,24 @@ Use this guide when a customer project requires connecting external **Model Cont
 
 Defined in `.agents/plugins/embedded-workspace-mcp/mcp_config.json` (Stdio, Python 3.12 stdlib, read-only).
 
-### 2. Documentation Lookup (`context7` — Streamable HTTP)
+### 2. Graphify Codebase Knowledge Graph (`graphify`)
+
+- **Hosted Streamable HTTP (recommended, OAuth via Antigravity Plugins UI — no secrets committed):**
+  Connect the official `graphify` plugin or add the remote Streamable HTTP endpoint:
+
+```json
+{
+  "mcpServers": {
+    "graphify": {
+      "url": "https://api.graphify.com/mcp"
+    }
+  }
+}
+```
+
+- **Local Stdio mode (no account required):** Install via `uv tool install "graphifyy[mcp]"` and point `graphify-mcp` at your local `graphify-out/` graph (ignored via `.gitignore`). Always verify `INFERRED` edges directly against source files before modifying safety-critical code.
+
+### 3. Documentation Lookup (`context7` — Streamable HTTP)
 
 Prefer enabling the official `context7` plugin from the Antigravity Plugins UI. Custom remote endpoint example (no secret committed):
 
@@ -28,11 +45,11 @@ Prefer enabling the official `context7` plugin from the Antigravity Plugins UI. 
 }
 ```
 
-### 3. Issue Tracking / Telemetry (`linear`, `atlassian-twg-cli`, `grafana-cloud-mcp`, `sentry`)
+### 4. Issue Tracking / Telemetry (`linear`, `atlassian-twg-cli`, `grafana-cloud-mcp`, `sentry`)
 
 Connect directly through **Plugins** in Antigravity so OAuth tokens stay managed outside the repository.
 
-### 4. Local Hardware Probe / Debugger MCP (Desktop Only — `[REQUIRES HARDWARE HIL]`)
+### 5. Local Hardware Probe / Debugger MCP (Desktop Only — `[REQUIRES HARDWARE HIL]`)
 
 On an engineer's local workstation (never inside a remote cloud VM without hardware attached), wrap OpenOCD / J-Link / serial console tools behind a local Stdio server using environment-provided paths:
 

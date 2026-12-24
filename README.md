@@ -51,6 +51,7 @@ bash scripts/new_customer_project.sh iot demo_sensor
 - **Connected plugins — R&D, Sensing & Med-IoT (on-demand):** `scientific-literature` (TinyML/BMS/CAN-IDS/spec PDF extraction & Med-IoT), `chemistry` (EV BMS/gas sensors & `openfda-database`), `genomics` (bio-IoT / diagnostics), `science-overview` (discovery).
 - **Workspace MCP plugin:** `.agents/plugins/embedded-workspace-mcp/` (`list_workspace_projects`, `check_memory_footprint`, `audit_traceability`, `check_governance_hygiene`).
 - **EGM (`google/elephant-goldfish-model`):** Enable `egm` from the Antigravity Plugins UI (or run `agy plugin install https://github.com/google/elephant-goldfish-model` on Desktop/CLI). Never copy only EGM's `skills/` directory manually. Use Elephant draft → Goldfish cold review before `GATE 1`, `egm-lite` during small iterations, and drift check before `GATE 3`.
+- **Graphify (`graphify`):** Enable `graphify` from the Antigravity Plugins UI (hosted OAuth MCP `https://api.graphify.com/mcp`) or install local stdio `graphify-mcp` (`uv tool install "graphifyy[mcp]"`). Used for codebase knowledge graph discovery, blast-radius analysis, isolation audits, and PR impact review (`EXTRACTED` vs `INFERRED` edges).
 
 ## Starting a New Customer Project
 

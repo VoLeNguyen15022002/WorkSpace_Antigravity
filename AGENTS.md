@@ -25,12 +25,13 @@ Before planning or editing code:
 
 ---
 
-## Skills, Plugins (incl. EGM) & MCP
+## Skills, Plugins (incl. EGM & Graphify) & MCP
 
 - **Workspace skills (`.agents/skills/`):** `embedded-orchestrator` (cross-domain governance), `automotive-engineering`, and `iot-edge-engineering`.
 - **Connected plugins — Core, Cloud & Mobile:** `superpowers` (brainstorm/plan/TDD/debug/review/verify), `github` (`gh` PR/Actions/releases), `google-cloud-agy-remote-beta` (IoT/telematics backend: Cloud Run, Firestore, Auth, Maps/GPS), and `android-cli-plugin` (IoT companion apps & AAOS).
 - **Connected plugins — R&D, Sensing & Regulated (on-demand):** `scientific-literature` (`arxiv`/`openalex`/`paper-processing`/`dataset-curator` for TinyML, BMS, sensor fusion, CAN IDS & PDF/spec extraction; `pubmed`/`clinical-trials` for Med-IoT), `chemistry` (`pubchem`/cheminformatics for EV BMS electrolyte/off-gas & gas sensors; `openfda-database` for FDA 510(k)/recall compliance in Med-IoT), `genomics` (bio-IoT / point-of-care diagnostics only when in scope), and `science-overview` (science plugin discovery). Activate only when task scope requires them.
 - **Elephant-Goldfish Model (`egm`):** Connect officially via the Antigravity `egm` plugin (or `agy plugin install https://github.com/google/elephant-goldfish-model`; never copy raw `skills/` alone). Run **Elephant** draft → fresh-context **Goldfish** cold review (`egm-review`) before `GATE 1`, `egm-lite` for small iterations, and drift check before `GATE 3`. If unavailable in the current session, follow `AGENTS.md` gates without faking a cold review in the same context.
+- **Graphify (`graphify`):** Codebase knowledge graph (tree-sitter AST + docs/PDFs; `EXTRACTED` vs `INFERRED` edges) for Step 0 discovery, blast-radius/dependency tracing, domain/customer isolation audits, and PR impact review. Connect via the Antigravity `graphify` plugin (hosted OAuth MCP) or local stdio `graphify-mcp` (`uv tool install "graphifyy[mcp]"`).
 - **Workspace MCP (`.agents/plugins/embedded-workspace-mcp/`):** Read-only, zero-secret Stdio server exposing `list_workspace_projects`, `check_memory_footprint`, `audit_traceability`, and `check_governance_hygiene`. External MCP recipes live in `docs/templates/mcp_integration_guide.md`.
 
 ---
