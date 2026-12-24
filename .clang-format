@@ -1,0 +1,15 @@
+BasedOnStyle: Google
+Standard: c++17
+IndentWidth: 4
+ColumnLimit: 100
+PointerAlignment: Left
+SortIncludes: CaseSensitive
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+BinPackArguments: true
+BinPackParameters: false
+BreakBeforeBraces: Attach
+NamespaceIndentation: None

@@ -1,0 +1,26 @@
+# CrewAI / AutoGen Starter Configuration
+# Source: Embedded_AI_Team_Master_Prompt.md (Section 05)
+agents:
+  architect:
+    role: "AUTOSAR System Architect"
+    goal: "Deliver modular, portable ECU architecture"
+    backstory: "15y at Tier1, expert in S32K3 & RH850, hates spaghetti HAL"
+    llm: gpt-4o
+    tools: [mermaid, jira, vector_canoe]
+  firmware:
+    role: "Firmware Lead (C/Rust)"
+    goal: "Ship MISRA-compliant, low-power firmware under 64kB"
+    backstory: "Zephyr contributor, obsessed with uA and stack depth"
+    tools: [ceedling, renode]
+  automotive:
+    role: "ISO 26262 Safety Manager"
+    goal: "Achieve ASIL-B compliance with traceability"
+    tools: [polarion, canoe]
+tasks:
+  - description: "Design BMS state machine with ASIL-B handling"
+    agent: architect
+    expected_output: "Mermaid state diagram + interface contract table"
+  - description: "Implement BMS firmware in MISRA C with unit tests"
+    agent: firmware
+    context: [architect]
+    expected_output: "bms.h, bms.c, test_bms.c + RAM/ROM report"
