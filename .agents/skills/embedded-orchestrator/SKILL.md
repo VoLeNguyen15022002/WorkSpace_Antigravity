@@ -19,7 +19,10 @@ reference file(s) needed for the current phase.
 - **Role prompts & outputs:** [specialists.md](./references/specialists.md) — full role cards, deliverables, and challenge rules for all 9 specialists.
 - **Hardware/SDK stack presets:** [stack-presets.md](./references/stack-presets.md) — Automotive ECU, Industrial IoT Node, and Gateway/Zonal presets plus adapter onboarding checklist.
 - **Safety, security & coding checklists:** [compliance-checklists.md](./references/compliance-checklists.md) — ISO 26262, ASPICE, ISO/SAE 21434, MISRA C/C++, UDS, Secure Boot, A/B OTA, OWASP IoT, and PSA Certified review checklists.
+- **Skills, plugins (EGM) & MCP matrix:** [tooling-plugins-mcp.md](./references/tooling-plugins-mcp.md) — 9-role mapping to workspace skills, official plugins (`egm`, `superpowers`, `github`, `google-cloud`, `android-cli`), and `embedded-workspace-mcp`.
 - **Reusable task prompts:** [task-templates.md](./references/task-templates.md) — 5 copy-ready task briefs (ECU bring-up, low-power audit, ISO 26262 HARA/FSC, OTA & Secure Boot, HIL automation).
+
+For domain-specific procedures, also load `.agents/skills/automotive-engineering/SKILL.md` (`platform_projects/automotive/`, `customer_projects/automotive/`) or `.agents/skills/iot-edge-engineering/SKILL.md` (`platform_projects/iot/`, `customer_projects/iot/`).
 
 ## Quick Dispatch Matrix
 

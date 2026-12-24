@@ -1,50 +1,59 @@
 # WorkSpace_Antigravity — Production Embedded AI Team (`HYBRID`)
 
-Production-ready workspace foundation for **Automotive** (ISO 26262, ASPICE, ISO/SAE 21434, AUTOSAR, UDS, CAN/CAN-FD, MISRA C/C++) and **IoT Edge** (ESP-IDF, Zephyr, FreeRTOS, TLS/mTLS, dual-bank A/B OTA, TinyML) embedded software orchestrated by a 9-specialist AI engineering team.
+Production workspace for **Automotive** (ISO 26262, ASPICE SWE.1–SWE.6, ISO/SAE 21434, AUTOSAR, UDS, CAN/CAN-FD, MISRA C/C++) and **IoT Edge** (ESP-IDF, Zephyr, FreeRTOS, MQTT/CoAP/LwM2M, TLS/mTLS, dual-bank A/B OTA, TinyML), orchestrated by a 9-specialist AI team with **Elephant-Goldfish Model (`egm`)** design-first review and a read-only **Stdio MCP server**.
 
 ## Repository Layout
 
 ```text
 .
-├── AGENTS.md                                      # Always-on orchestrator rules, 9-role roster & GATE 1-3 workflow
+├── AGENTS.md                                      # Always-on orchestrator rules, isolation, EGM/MCP & GATE 1-3 (<12 KB)
 ├── .agents/
 │   ├── environment.json                           # Repeatable cloud environment setup
-│   └── skills/embedded-orchestrator/              # Progressive-disclosure skill pack & references
-│       ├── SKILL.md
-│       └── references/
-│           ├── specialists.md                     # Full 9-specialist role cards
-│           ├── stack-presets.md                   # Automotive ECU, IoT Node, Gateway/Zonal presets
-│           ├── compliance-checklists.md           # ISO 26262 / 21434 / MISRA / PSA / OTA checklists
-│           └── task-templates.md                  # 5 copy-ready task prompts
+│   ├── plugins/embedded-workspace-mcp/            # Read-only Python 3.12 stdlib Stdio MCP server (4 tools, 0 secrets)
+│   └── skills/
+│       ├── embedded-orchestrator/                 # 9 role cards, presets, checklists, EGM/MCP matrix, task briefs
+│       ├── automotive-engineering/                # Automotive domain skill
+│       └── iot-edge-engineering/                  # IoT Edge domain skill
 ├── docs/
-│   ├── templates/                                 # Customer kickoff, Phase 1 plan, Phase 5 walkthrough, MISRA deviation
+│   ├── templates/                                 # Kickoff, Plan, Walkthrough, MISRA deviation, MCP integration guide
 │   └── prompt-pack/                               # Archived master prompt & CrewAI/AutoGen starter YAML
-├── firmware/
-│   ├── hal/include/hal/                           # C11/C17 ABI, vendor-SDK-free HAL contracts
-│   ├── core/                                      # Deterministic C++17 SafetySupervisor (-fno-exceptions -fno-rtti, 0 heap)
-│   └── adapters/target_stub/                      # Customer MCU/SDK adapter porting template
-├── tests/                                         # Compile-only contract checks + GoogleTest/GMock fault-injection suite
-├── scripts/verify_host.sh                         # Full host build, test, sanitizer, Valgrind & static-analysis gate
+├── shared/                                        # Cross-domain MCU-agnostic core
+│   ├── firmware/{hal,core,adapters/target_stub}/  # C11 HAL contracts, C++17 SafetySupervisor, target porting stub
+│   └── tests/                                     # Contract checks, GMock HAL mocks, GTest & MCP pytest suites
+├── platform_projects/                             # Two strictly isolated domains
+│   ├── automotive/                                # hal_can.h, docs, firmware/{hal,core,adapters}/, tests/
+│   └── iot/                                       # hal_ota.h, docs, firmware/{hal,core,adapters}/, tests/
+├── customer_projects/                             # Same format as platform_projects/
+│   ├── automotive/_template/                      # Auto-skipped by CMake; scaffolded via new_customer_project.sh
+│   └── iot/_template/
+├── scripts/
+│   ├── verify_host.sh                             # Full build, test, Valgrind, clang-tidy, cppcheck, MCP & scaffold gate
+│   └── new_customer_project.sh                    # Creates customer_projects/<domain>/<name>/ safely
+├── CMakeLists.txt / CMakePresets.json             # Super-build across shared/, platform_projects/, customer_projects/
 ├── .clang-format / .clang-tidy                    # Formatting and static analysis rules
 └── .github/workflows/host-ci.yml                  # Automated host verification CI workflow
 ```
 
-## Quick Start (Host-First Verification)
+## Quick Start
 
 ```bash
+# Run full host verification gate (governance, format, 3 CMake presets, GTest, Valgrind, clang-tidy, cppcheck, MCP pytest, scaffold test, size)
 bash scripts/verify_host.sh
+
+# Create a new customer project (domain: automotive | iot)
+bash scripts/new_customer_project.sh automotive demo_ecu
+bash scripts/new_customer_project.sh iot demo_sensor
 ```
 
-`scripts/verify_host.sh` validates:
-1. `AGENTS.md` size budget (`< 12,000` bytes) and `embedded-orchestrator` skill frontmatter/links.
-2. `clang-format --dry-run --Werror` across `firmware/` and `tests/`.
-3. Configure, build (`-Wall -Wextra -Wpedantic -Werror -Wconversion -Wsign-conversion -Wshadow`), and `ctest` execution across `host-debug` (GCC + ASan/UBSan), `host-release` (GCC), and `host-clang` (Clang).
-4. `valgrind` full leak/error check on `test_safety_supervisor`.
-5. `clang-tidy` (C++17 core) and `cppcheck` (C++17 core + C11 stub).
-6. Static archive `size` summary (`.text`/`.data`/`.bss`).
+## Plugins & Elephant-Goldfish Model (`egm`)
+
+- **Connected cloud plugins:** `superpowers`, `github`, `google-cloud-agy-remote-beta`, `android-cli-plugin`.
+- **Workspace MCP plugin:** `.agents/plugins/embedded-workspace-mcp/` (`list_workspace_projects`, `check_memory_footprint`, `audit_traceability`, `check_governance_hygiene`).
+- **EGM (`google/elephant-goldfish-model`):** Enable `egm` from the Antigravity Plugins UI (or run `agy plugin install https://github.com/google/elephant-goldfish-model` on Desktop/CLI). Never copy only EGM's `skills/` directory manually. Use Elephant draft → Goldfish cold review before `GATE 1`, `egm-lite` during small iterations, and drift check before `GATE 3`.
 
 ## Starting a New Customer Project
 
-1. Fill in `docs/templates/customer_kickoff_template.md` with target MCU/SoC, SDK version, RAM/Flash budgets, language standard, safety/security targets, and test tools.
-2. Run through **Phase 1 (`GATE 1`)** -> **Phase 2 (`GATE 2`)** -> **Phases 3–4** -> **Phase 5 (`GATE 3`)** as defined in `AGENTS.md`.
-3. Copy `firmware/adapters/target_stub/` to `firmware/adapters/<mcu_sdk>/` and implement the 4 HAL interfaces against verified vendor SDK headers. Keep core logic and HAL contracts MCU-agnostic.
+1. Run `bash scripts/new_customer_project.sh <automotive|iot> <project_name>`.
+2. Fill in `customer_projects/<domain>/<project_name>/docs/customer_kickoff.md`.
+3. Follow **Phase 1 (`GATE 1`)** → **Phase 2 (`GATE 2`)** → **Phases 3–4** → **Phase 5 (`GATE 3`)** per `AGENTS.md`.
+4. Copy `shared/firmware/adapters/target_stub/` into your project's `firmware/adapters/<mcu_sdk>/` and implement against verified vendor SDK headers.
