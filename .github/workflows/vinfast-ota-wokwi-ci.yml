@@ -83,6 +83,12 @@ jobs:
             --heap-min-free 40000 \
             --heap-csv "${LOG_DIR}/agent_rollback_guard_heap.csv" \
             --serial-log-file "${LOG_DIR}/agent_rollback_guard.log"
+          wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/agent \
+            --scenario ../scenarios/agent_ota_multiphase.yaml \
+            --timeout 180000 \
+            --heap-min-free 40000 \
+            --heap-csv "${LOG_DIR}/agent_ota_multiphase_heap.csv" \
+            --serial-log-file "${LOG_DIR}/agent_ota_multiphase.log"
 
       - name: Upload Wokwi logs and heap CSVs
         if: always()

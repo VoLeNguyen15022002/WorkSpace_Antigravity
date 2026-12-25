@@ -5,9 +5,12 @@ from __future__ import annotations
 import hashlib
 import http.client
 import importlib.util
+import os
 import pathlib
 import socket
 import struct
+import subprocess
+import tempfile
 import threading
 import unittest
 import zlib
@@ -108,6 +111,132 @@ class BenchOtaServerTest(unittest.TestCase):
         self.assertEqual(len(raw), 64)
         self.assertEqual(raw[:32], r)
         self.assertEqual(raw[32:], s)
+
+    def test_multiphase_firmware_verification_checks(self) -> None:
+        fw = bytes(((i * 29 + 7) & 0xFF) for i in range(5376))  # 5 * 1024 + 256 B
+        manifest = bench.build_manifest(
+            fw, security_version=4, target_ecu_addr=0x0100, ephemeral_key=b"\x44" * 32
+        )
+
+        # Phase A: Manifest CRC-32 tamper detection.
+        trailer_crc = struct.unpack(">I", manifest[116:120])[0]
+        self.assertEqual(trailer_crc, zlib.crc32(manifest[:116]) & 0xFFFFFFFF)
+        for tamper_off in (6, 24, 60):
+            tampered = bytearray(manifest)
+            tampered[tamper_off] ^= 0x01
+            self.assertNotEqual(zlib.crc32(bytes(tampered[:116])) & 0xFFFFFFFF, trailer_crc)
+
+        # Phase B: Multi-chunk HTTP 206 streaming & reassembly SHA-256 verification.
+        handler = bench.make_http_handler(manifest, fw, require_range=True)
+        httpd = bench.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            reassembled = bytearray()
+            offset = 0
+            while offset < len(fw):
+                end = min(offset + 1024, len(fw)) - 1
+                conn.request("GET", "/firmware.bin", headers={"Range": f"bytes={offset}-{end}"})
+                resp = conn.getresponse()
+                self.assertEqual(resp.status, 206)
+                self.assertEqual(resp.getheader("Content-Range"), f"bytes {offset}-{end}/{len(fw)}")
+                reassembled.extend(resp.read())
+                offset = end + 1
+            conn.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+        self.assertEqual(bytes(reassembled), fw)
+        self.assertEqual(hashlib.sha256(reassembled).digest(), manifest[20:52])
+        bit_flipped = bytearray(reassembled)
+        bit_flipped[2048] ^= 0x01
+        self.assertNotEqual(hashlib.sha256(bit_flipped).digest(), manifest[20:52])
+
+        # Phase C: Real OpenSSL ECDSA-P256 sign & verify round-trip (ephemeral temp keys).
+        def raw64_to_der(raw64: bytes) -> bytes:
+            def enc_int(val32: bytes) -> bytes:
+                trimmed = val32.lstrip(b"\x00") or b"\x00"
+                if trimmed[0] & 0x80:
+                    trimmed = b"\x00" + trimmed
+                return b"\x02" + bytes([len(trimmed)]) + trimmed
+
+            body = enc_int(raw64[:32]) + enc_int(raw64[32:])
+            return b"\x30" + bytes([len(body)]) + body
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            priv_path = os.path.join(tmpdir, "priv.pem")
+            pub_path = os.path.join(tmpdir, "pub.pem")
+            digest_path = os.path.join(tmpdir, "digest.bin")
+            bad_digest_path = os.path.join(tmpdir, "bad_digest.bin")
+            sig_path = os.path.join(tmpdir, "sig.der")
+
+            subprocess.run(
+                ["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", priv_path],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["openssl", "ec", "-in", priv_path, "-pubout", "-out", pub_path],
+                check=True,
+                capture_output=True,
+            )
+            signed_manifest = bench.build_manifest(
+                fw, security_version=4, target_ecu_addr=0x0100, openssl_key_pem=priv_path
+            )
+            self.assertEqual(len(signed_manifest), 120)
+            self.assertEqual(
+                struct.unpack(">I", signed_manifest[116:120])[0],
+                zlib.crc32(signed_manifest[:116]) & 0xFFFFFFFF,
+            )
+            digest = signed_manifest[20:52]
+            raw_sig = signed_manifest[52:116]
+            with open(digest_path, "wb") as df:
+                df.write(digest)
+            bad_digest = bytearray(digest)
+            bad_digest[0] ^= 0x01
+            with open(bad_digest_path, "wb") as bdf:
+                bdf.write(bad_digest)
+            with open(sig_path, "wb") as sf:
+                sf.write(raw64_to_der(raw_sig))
+
+            ok_proc = subprocess.run(
+                [
+                    "openssl",
+                    "pkeyutl",
+                    "-verify",
+                    "-pubin",
+                    "-inkey",
+                    pub_path,
+                    "-in",
+                    digest_path,
+                    "-sigfile",
+                    sig_path,
+                ],
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(ok_proc.returncode, 0)
+
+            bad_proc = subprocess.run(
+                [
+                    "openssl",
+                    "pkeyutl",
+                    "-verify",
+                    "-pubin",
+                    "-inkey",
+                    pub_path,
+                    "-in",
+                    bad_digest_path,
+                    "-sigfile",
+                    sig_path,
+                ],
+                capture_output=True,
+                check=False,
+            )
+            self.assertNotEqual(bad_proc.returncode, 0)
 
 
 if __name__ == "__main__":

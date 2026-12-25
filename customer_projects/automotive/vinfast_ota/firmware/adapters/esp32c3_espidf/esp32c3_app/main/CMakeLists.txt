@@ -4,6 +4,7 @@ idf_component_register(
     SRCS
         "vf_wifi_mgr.c"
         "vf_console_cmds.c"
+        "vf_wokwi_ota_selftest.cpp"
         "app_main.cpp"
     INCLUDE_DIRS
         "."
@@ -20,6 +21,7 @@ idf_component_register(
         esp_driver_usb_serial_jtag
         esp_system
         app_update
+        bootloader_support
         mbedtls
         esp_timer
         lwip
@@ -28,6 +30,7 @@ idf_component_register(
 
 set_source_files_properties(
     "app_main.cpp"
+    "vf_wokwi_ota_selftest.cpp"
     PROPERTIES
         COMPILE_OPTIONS "-std=gnu++17;-fno-exceptions;-fno-rtti;-Wall;-Wextra;-Werror"
 )

@@ -24,6 +24,7 @@
 #include "vf_console_cmds.h"
 #include "vf_esp32c3_nvs_prov.h"
 #include "vf_wifi_mgr.h"
+#include "vf_wokwi_ota_selftest.h"
 #include "vinfast_ota_core/ecu_ota_agent.hpp"
 #include "vinfast_ota_core/ota_master.hpp"
 
@@ -40,6 +41,7 @@ vinfast::ota::EcuOtaAgent g_agent{};
 #endif
 std::atomic<uint32_t> g_ota_cmd{0U};
 std::atomic<bool> g_wdt_stall_req{false};
+std::atomic<bool> g_ota_selftest_req{false};
 
 const char* running_slot_label() noexcept {
     const esp_partition_t* part = esp_ota_get_running_partition();
@@ -199,6 +201,10 @@ void on_console_wdt_stall() noexcept {
     g_wdt_stall_req.store(true, std::memory_order_release);
 }
 
+void on_console_ota_selftest() noexcept {
+    g_ota_selftest_req.store(true, std::memory_order_release);
+}
+
 #if !defined(CONFIG_VF_OTA_ROLE_MASTER)
 void run_agent_loop(const vf_esp32c3_runtime_config_t& rcfg) noexcept {
     vinfast::ota::EcuOtaAgentHal hal{};
@@ -237,6 +243,11 @@ void run_agent_loop(const vf_esp32c3_runtime_config_t& rcfg) noexcept {
                 vTaskDelay(pdMS_TO_TICKS(500));
             }
         }
+#if defined(CONFIG_VF_OTA_WOKWI_SIM)
+        if (g_ota_selftest_req.exchange(false, std::memory_order_acq_rel)) {
+            vinfast::ota::run_wokwi_ota_multiphase_selftest(g_agent, g_hal);
+        }
+#endif
         (void)g_agent.poll_once(100U);
         (void)g_agent.tick();
         vTaskDelay(pdMS_TO_TICKS(20));
@@ -338,6 +349,7 @@ extern "C" void app_main(void) {
         .get_status = on_console_status,
         .ota_action = on_console_ota_action,
         .request_wdt_stall = on_console_wdt_stall,
+        .request_ota_selftest = on_console_ota_selftest,
     };
     const hal_status_t con_st = vf_console_start(&hooks);
     if (!hal_status_is_ok(con_st)) {

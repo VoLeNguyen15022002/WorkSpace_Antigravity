@@ -262,7 +262,7 @@ static int cmd_vf_ota(int argc, char** argv) {
 #ifdef CONFIG_VF_OTA_WOKWI_SIM
 static int cmd_vf_test(int argc, char** argv) {
     if ((argc != 2) || (argv[1] == NULL)) {
-        printf("ERR usage: vf_test wdt_stall | rollback\n");
+        printf("ERR usage: vf_test wdt_stall | rollback | ota_phases\n");
         return 1;
     }
     if (strcmp(argv[1], "wdt_stall") == 0) {
@@ -278,7 +278,16 @@ static int cmd_vf_test(int argc, char** argv) {
         printf("ERR rollback returned %d\n", (int)err);
         return 1;
     }
-    printf("ERR usage: vf_test wdt_stall | rollback\n");
+    if (strcmp(argv[1], "ota_phases") == 0) {
+        if (s_hooks.request_ota_selftest == NULL) {
+            printf("ERR ota_phases unavailable\n");
+            return 1;
+        }
+        printf("OK Wokwi multi-phase OTA test requested\n");
+        s_hooks.request_ota_selftest();
+        return 0;
+    }
+    printf("ERR usage: vf_test wdt_stall | rollback | ota_phases\n");
     return 1;
 }
 #endif
@@ -307,7 +316,7 @@ static void register_commands(void) {
          .argtable = NULL},
 #ifdef CONFIG_VF_OTA_WOKWI_SIM
         {.command = "vf_test",
-         .help = "Wokwi-only fault injection (wdt_stall|rollback)",
+         .help = "Wokwi-only fault injection/self-test (wdt_stall|rollback|ota_phases)",
          .hint = NULL,
          .func = cmd_vf_test,
          .argtable = NULL},

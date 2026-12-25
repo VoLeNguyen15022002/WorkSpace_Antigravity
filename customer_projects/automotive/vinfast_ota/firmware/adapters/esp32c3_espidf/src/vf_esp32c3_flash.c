@@ -175,12 +175,19 @@ static hal_status_t flash_confirm_running_slot(void* ctx, uint32_t timeout_ms) {
         return HAL_ERR_NOT_READY;
     }
     esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
-    if (esp_ota_get_state_partition(running, &state) == ESP_OK) {
-        if (state == ESP_OTA_IMG_PENDING_VERIFY) {
-            return (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) ? HAL_OK : HAL_ERR_IO;
+    const esp_err_t st_err = esp_ota_get_state_partition(running, &state);
+    if (st_err == ESP_ERR_NOT_FOUND) {
+        /* Fresh-flash otadata is blank (no factory partition): seed running ota_0 as VALID so
+         * the first ota_0 -> ota_1 OTA preserves a rollback target in otadata[0]. */
+        if (esp_ota_set_boot_partition(running) != ESP_OK) {
+            return HAL_ERR_IO;
         }
+        return (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) ? HAL_OK : HAL_ERR_IO;
     }
-    return HAL_OK;
+    if ((st_err == ESP_OK) && (state == ESP_OTA_IMG_PENDING_VERIFY)) {
+        return (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) ? HAL_OK : HAL_ERR_IO;
+    }
+    return (st_err == ESP_OK) ? HAL_OK : HAL_ERR_IO;
 }
 
 static hal_status_t flash_request_rollback(void* ctx, uint32_t timeout_ms) {
