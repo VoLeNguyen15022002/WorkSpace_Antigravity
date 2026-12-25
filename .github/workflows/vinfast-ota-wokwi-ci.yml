@@ -1,0 +1,93 @@
+name: VinFast OTA Wokwi Simulation CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'customer_projects/automotive/vinfast_ota/**'
+      - '.github/workflows/vinfast-ota-wokwi-ci.yml'
+  pull_request:
+    paths:
+      - 'customer_projects/automotive/vinfast_ota/**'
+      - '.github/workflows/vinfast-ota-wokwi-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  vinfast-ota-bench-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run Python bench OTA server unit tests
+        run: python3 -m unittest discover -s customer_projects/automotive/vinfast_ota/tests -p 'test_bench_ota_server.py' -v
+
+  esp32c3-wokwi-sim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build ESP32-C3 Wokwi images and validate prod Kconfig
+        run: |
+          bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh wokwi-agent
+          bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh wokwi-master
+          bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh prod-check
+
+      - name: Install wokwi-cli v0.29.1
+        run: |
+          mkdir -p "${HOME}/.local/bin"
+          curl -fsSL -o "${HOME}/.local/bin/wokwi-cli" \
+            https://github.com/wokwi/wokwi-cli/releases/download/v0.29.1/wokwi-cli-linuxstatic-x64
+          chmod +x "${HOME}/.local/bin/wokwi-cli"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+          "${HOME}/.local/bin/wokwi-cli" --version
+
+      - name: Lint Wokwi diagrams
+        run: |
+          wokwi-cli lint customer_projects/automotive/vinfast_ota/wokwi/agent/diagram.json
+          wokwi-cli lint customer_projects/automotive/vinfast_ota/wokwi/master/diagram.json
+
+      - name: Run live Wokwi ESP32-C3 scenarios
+        env:
+          WOKWI_CLI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN }}
+        run: |
+          if [ -z "${WOKWI_CLI_TOKEN}" ]; then
+            echo "::warning::WOKWI_CLI_TOKEN secret not set; skipping live Wokwi simulation"
+            exit 0
+          fi
+          LOG_DIR="${{ runner.temp }}/wokwi_logs"
+          mkdir -p "${LOG_DIR}"
+          wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/agent \
+            --scenario ../scenarios/agent_smoke.yaml \
+            --timeout 60000 \
+            --heap-min-free 40000 \
+            --heap-csv "${LOG_DIR}/agent_smoke_heap.csv" \
+            --serial-log-file "${LOG_DIR}/agent_smoke.log"
+          wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/master \
+            --scenario ../scenarios/master_smoke.yaml \
+            --timeout 60000 \
+            --heap-min-free 40000 \
+            --heap-csv "${LOG_DIR}/master_smoke_heap.csv" \
+            --serial-log-file "${LOG_DIR}/master_smoke.log"
+          wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/agent \
+            --scenario ../scenarios/agent_fault_wdt.yaml \
+            --timeout 60000 \
+            --heap-min-free 40000 \
+            --heap-csv "${LOG_DIR}/agent_fault_wdt_heap.csv" \
+            --serial-log-file "${LOG_DIR}/agent_fault_wdt.log"
+          wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/agent \
+            --scenario ../scenarios/agent_rollback_guard.yaml \
+            --timeout 45000 \
+            --heap-min-free 40000 \
+            --heap-csv "${LOG_DIR}/agent_rollback_guard_heap.csv" \
+            --serial-log-file "${LOG_DIR}/agent_rollback_guard.log"
+
+      - name: Upload Wokwi logs and heap CSVs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vinfast-ota-wokwi-logs
+          path: ${{ runner.temp }}/wokwi_logs
+          if-no-files-found: ignore

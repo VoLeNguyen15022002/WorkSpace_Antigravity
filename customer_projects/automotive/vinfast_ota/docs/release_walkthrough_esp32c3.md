@@ -52,24 +52,24 @@ All changes are strictly scoped inside `customer_projects/automotive/vinfast_ota
 
 | REQ-ID | Implementation (File / Symbol) | Verification (`TEST-ID` / Proof) | Evidence Tag | Status |
 |---|---|---|---|---|
-| `REQ-101` | `vf_esp32c3_shared.c` (`vf_esp32c3_shared_bind`, `esp_timer`, `esp_task_wdt`, `boot_nvm`) | `TEST-101`: clean `-Werror` compile in all 4 ESP32-C3 builds; runtime TWDT stall/boot-NVM | `[VERIFIED BY COMMAND]` (build) · `[WOKWI SIM]` / `[REQUIRES HARDWARE HIL]` | PASS (build) |
-| `REQ-102` | `vf_esp32c3_flash.c` (`vf_esp32c3_flash_bind`, active-slot guard, `64 KiB` erase + `vTaskDelay(1)`) | `TEST-102`: clean `-Werror` compile; dual-bank A/B swap & rollback on Wokwi/HIL | `[VERIFIED BY COMMAND]` (build) · `[WOKWI SIM]` / `[REQUIRES HARDWARE HIL]` | PASS (build) |
+| `REQ-101` | `vf_esp32c3_shared.c` (`vf_esp32c3_shared_bind`, `esp_timer`, `esp_task_wdt`, `boot_nvm`) | `TEST-101`: clean `-Werror` compile; Wokwi live `boot_nvm` seeding + `agent_fault_wdt.yaml` (`Task watchdog got triggered` on `vinfast_ota (CPU 0)` → `rst:0xc` reboot) | `[VERIFIED BY COMMAND]` · `[WOKWI SIM]` · `[REQUIRES HARDWARE HIL]` | PASS (sim) |
+| `REQ-102` | `vf_esp32c3_flash.c` (`vf_esp32c3_flash_bind`, active-slot guard, `64 KiB` erase + `vTaskDelay(1)`) | `TEST-102`: clean `-Werror` compile; Wokwi `agent_rollback_guard.yaml` verifies blank-`ota_1` safety guard; dual-bank swap/power-cut on HIL | `[VERIFIED BY COMMAND]` · `[WOKWI SIM]` · `[REQUIRES HARDWARE HIL]` | PASS (guard) |
 | `REQ-103` | `vf_esp32c3_flash.c` (`flash_commit_sec_ver`), `sdkconfig.defaults` vs `sdkconfig.prod` | `TEST-103`: Kconfig audit confirms `ALLOW_EFUSE_BURN=n` on bench/Wokwi, `y` on `prod-check` only; OTP burn delegated to `esp_ota_mark_app_valid_cancel_rollback()` | `[VERIFIED BY COMMAND]` (build/Kconfig) · `[REQUIRES HARDWARE HIL]` (OTP burn) | PASS (build) |
-| `REQ-104` | `vf_esp32c3_crypto.c` (`esp_fill_random`, `mbedtls_sha256_*`, PEM+DER ECDSA-P256, NVS HMAC-SHA256) | `TEST-104`: `_Static_assert(sizeof(mbedtls_sha256_context) <= 128U)` passed on RISC-V GCC 14.2.0; 0 hardcoded secrets | `[VERIFIED BY COMMAND]` (build/secret scan) · `[WOKWI SIM]` / `[REQUIRES HARDWARE HIL]` | PASS (build) |
+| `REQ-104` | `vf_esp32c3_crypto.c` (`esp_fill_random`, `mbedtls_sha256_*`, PEM+DER ECDSA-P256, NVS HMAC-SHA256) | `TEST-104`: `_Static_assert(sizeof(mbedtls_sha256_context) <= 128U)` passed on RISC-V GCC 14.2.0; Wokwi NVS provisioning (`uds27_key` 32 B + `ota_pub_der` 91 B DER) PASS; 0 hardcoded secrets | `[VERIFIED BY COMMAND]` · `[WOKWI SIM]` · `[REQUIRES HARDWARE HIL]` | PASS (sim) |
 | `REQ-105` | `vf_doip_framing.{h,c}` (`vf_doip_stream_write_all`, `vf_doip_stream_recv_frame`) | `TEST-105`: `test_esp32c3_helpers` GTest (fragmented, coalesced, oversize, timeout) + Valgrind `0 errors / 0 leaks` + `cppcheck` clean | `[VERIFIED BY COMMAND]` | PASS |
-| `REQ-106` | `vf_esp32c3_doip.c` (lwIP UDP/TCP `13400`, ESP-TLS `3496`, verified fd ownership, UDP port override under TLS) | `TEST-106`: clean `-Werror` compile in all 4 ESP32-C3 builds; Wokwi `.pcap` & physical mTLS HIL | `[VERIFIED BY COMMAND]` (build) · `[WOKWI SIM]` / `[REQUIRES HARDWARE HIL]` | PASS (build) |
-| `REQ-107` | `vf_vehicle_state_store.{h,c}` + `vf_esp32c3_vehicle_state.c` (`portMUX_TYPE`) + `vf_console_cmds.c` | `TEST-107`: `test_esp32c3_helpers` GTest (fail-closed `UNSAFE`, `safe`/`moving`/`set`/`heartbeat`, concurrent lock) + Valgrind + `cppcheck` clean | `[VERIFIED BY COMMAND]` | PASS |
-| `REQ-108` | `vf_http_range_helper.{h,c}` + `vf_esp32c3_campaign.c` (`HTTP_EVENT_ON_HEADER` `Content-Range`) | `TEST-108`: `test_esp32c3_helpers` GTest (`206` valid, `200`/`416`/oversize/mismatch rejection) + Valgrind + `cppcheck` clean | `[VERIFIED BY COMMAND]` | PASS |
+| `REQ-106` | `vf_esp32c3_doip.c` (lwIP UDP/TCP `13400`, ESP-TLS `3496`, verified fd ownership, UDP port override under TLS) | `TEST-106`: clean `-Werror` compile in all 4 ESP32-C3 builds; Wokwi VS Code gateway `.pcap` & physical mTLS HIL | `[VERIFIED BY COMMAND]` (build) · `[WOKWI SIM]` / `[REQUIRES HARDWARE HIL]` | PASS (build) |
+| `REQ-107` | `vf_vehicle_state_store.{h,c}` + `vf_esp32c3_vehicle_state.c` (`portMUX_TYPE`) + `vf_console_cmds.c` | `TEST-107`: `test_esp32c3_helpers` GTest + Valgrind + `cppcheck` clean; Wokwi live `UNSAFE -> SAFE` & `moving -> UNSAFE` CLI verified | `[VERIFIED BY COMMAND]` · `[WOKWI SIM]` | PASS |
+| `REQ-108` | `vf_http_range_helper.{h,c}` + `vf_esp32c3_campaign.c` (`HTTP_EVENT_ON_HEADER` `Content-Range`) | `TEST-108`: `test_esp32c3_helpers` GTest + Valgrind + `cppcheck` clean; Wokwi `OtaMaster` handles `Connection reset by peer` cleanly as `HAL_ERR_IO (-4)` | `[VERIFIED BY COMMAND]` · `[WOKWI SIM]` | PASS |
 | `REQ-109` | `ecu_ota_agent.{hpp,cpp}` (`handle_routine_erase`, `send_response_pending`) | `TEST-109`: `test_esp32c3_helpers` GTest verifies mid-erase `NRC 0x78` emitted over DoIP `0x8001` within `P2*` + `clang-tidy` clean | `[VERIFIED BY COMMAND]` | PASS |
-| `REQ-110` | `esp32c3_app/main/{app_main.cpp, vf_wifi_mgr.{h,c}, vf_console_cmds.{h,c}, Kconfig.projbuild}` | `TEST-110`: role-guarded builds (`esp32c3-agent`, `esp32c3-master`, `esp32c3-wokwi-*`) compiled & linked cleanly (`exit 0`) | `[VERIFIED BY COMMAND]` (build) · `[WOKWI SIM]` / `[REQUIRES HARDWARE HIL]` | PASS (build) |
+| `REQ-110` | `esp32c3_app/main/{app_main.cpp, vf_wifi_mgr.{h,c}, vf_console_cmds.{h,c}, Kconfig.projbuild}` | `TEST-110`: role-guarded builds + Wokwi live `EcuOtaAgent`/`OtaMaster` boot (`Wokwi-GUEST` `10.13.37.2`, DNS `host.wokwi.internal` resolved, `sup=2`) | `[VERIFIED BY COMMAND]` · `[WOKWI SIM]` | PASS (sim) |
 | `REQ-111` | `sdkconfig.defaults`, `sdkconfig.prod`, `sdkconfig.wokwi`, `tools/build_esp32c3_docker.sh` | `TEST-111`: all 5 Docker `espressif/idf:v5.4.5` configs exited `0` with verified `esp_idf_size`, `.bin`, `merged-*.bin`, and Kconfig audit | `[VERIFIED BY COMMAND]` | PASS |
 | `REQ-112` | `tools/bench_ota_server.py` + `scripts/verify_host.sh` | `TEST-112`: `verify_host.sh` exit `0` (3 presets `31/31`, Valgrind, `clang-tidy`, `cppcheck`, MCP `6/6`, scaffold OK) | `[VERIFIED BY COMMAND]` | PASS |
-| `REQ-113` | `wokwi/{agent,master}/{wokwi.toml, diagram.json}`, `wokwi/scenarios/*.yaml`, `sdkconfig.wokwi`, `merged-wokwi-*.bin` | `TEST-113`: relative `flasher_args.json`/`.elf` paths verified (`WOKWI_AGENT_PATHS_OK`, `WOKWI_MASTER_PATHS_OK`); live run awaiting user VS Code / `wokwi.com` / `WOKWI_CLI_TOKEN` | `[VERIFIED BY COMMAND]` (build/paths) · `[WOKWI SIM]` (live run pending token) | READY |
+| `REQ-113` | `wokwi/{agent,master}/{wokwi.toml, diagram.json}`, `wokwi/scenarios/*.yaml`, `.github/workflows/vinfast-ota-wokwi-ci.yml` | `TEST-113`: `wokwi-cli v0.29.1` `lint` (`0` errors/warnings) + live `agent_smoke.yaml`, `master_smoke.yaml`, `agent_fault_wdt.yaml`, `agent_rollback_guard.yaml` PASS with Heap Monitoring | `[VERIFIED BY COMMAND]` · `[WOKWI SIM]` | PASS |
 | `REQ-114` | `tools/bench_ota_server.py` (`--mode doip-client`, `--mode mock-ecu`) | `TEST-114`: `test_bench_ota_server.py` (`4/4` PASS in `0.823s`, incl. manifest CRC-32, HTTP `206`/`416`/`400`, DER→raw64, E2E mock DoIP/UDS) | `[VERIFIED BY COMMAND]` | PASS |
 
 ---
 
-## 3. Static Analysis, Sanitizer & Host Test Proof `[VERIFIED BY COMMAND]`
+## 3. Static Analysis, Sanitizer, Host Test & Live Wokwi Proof `[VERIFIED BY COMMAND]`
 
 - **Host verification (`bash scripts/verify_host.sh`):** **`exit 0`** (`=== ALL HOST VERIFICATION GATES PASSED ===`).
   - `clang-format`: **OK** (all C/C++/header files under `esp32c3_espidf/` formatted and passing).
@@ -81,10 +81,17 @@ All changes are strictly scoped inside `customer_projects/automotive/vinfast_ota
   - Workspace MCP `pytest`: **`6 passed in 0.53s`**.
   - Customer project scaffold smoke & negative tests: **`OK`**.
 - **Python bench companion (`python3 -m unittest discover -s customer_projects/automotive/vinfast_ota/tests -p 'test_bench_ota_server.py' -v`):** **`Ran 4 tests in 0.823s — OK`**.
+- **Live Wokwi pre-silicon verification (`wokwi-cli v0.29.1 (0aa185144b92)`, API `1.0.0-20261220-g774b7bd9`, `[WOKWI SIM]` `[VERIFIED BY COMMAND]`):**
+  - `wokwi-cli lint` (`wokwi/agent/diagram.json`, `wokwi/master/diagram.json`): **`exit 0`** (`0` errors, `0` warnings; `1` info note on `board-esp32-c3-devkitm-1`).
+  - **`agent_smoke.yaml`:** **`exit 0`** — custom 4 MiB partition table loaded, `Wokwi-GUEST` IP `10.13.37.2`, `boot_nvm` seeded, `EcuOtaAgent ready (slot=ota_0 tls=0 confirm=0)`, `sup=2`, `vstate=UNSAFE -> SAFE`, `vf_prov show`. Heap: `4 samples, free 195444 -> 183236, lowest 178360`.
+  - **`master_smoke.yaml`:** **`exit 0`** — `OtaMaster ready (slot=ota_0 tls=0 target=host.wokwi.internal:13400)` (DNS `host.wokwi.internal` resolved), `vstate=UNSAFE -> SAFE`. Heap: `4 samples, free 195636 -> 183660, lowest 175316`.
+  - **Ephemeral NVS provisioning + `vf_state moving` + `vf_test wdt_stall`:** **`exit 0`** — `OK uds27_key stored` (32 B), `OK ota_pub_der stored` (91 B SPKI DER), `uds27_key=present ota_pub=present`, `vf_state moving` → `vstate=UNSAFE`, `vf_test wdt_stall` → `E (18678) task_wdt: Task watchdog got triggered` (`vinfast_ota (CPU 0)`) → `rst:0xc (RTC_SW_CPU_RST)` → reboot `Booting vinfast_ota_esp32c3`. Heap: `20 samples, free 195444 -> 182508, lowest 178360` (steady `182,504–182,508` B after init; zero ongoing leak).
+  - **Blank-`ota_1` rollback guard (`vf_test rollback`):** **`exit 0`** — `esp_ota_ops: Rollback is not possible, do not have any suitable apps in slots` → `ERR rollback returned` cleanly without bricking `ota_0`.
+  - **Headless CLI network boundary (honestly verified):** `wokwi-cli v0.29.1` binds `rfc2217ServerPort=4000` but does **not** activate `[[net.forward]]` (`13400`), and `host.wokwi.internal:8000` returns `Connection reset by peer` (handled cleanly by `OtaMaster` as `start_campaign -> -4` `HAL_ERR_IO`); full local-PC TCP forwarding for Scenarios W1/W2 requires Wokwi for VS Code Private IoT Gateway.
 - **Domain isolation grep** (`firmware/`, `tests/`, `CMakeLists.txt` excluding comments stating `"isolated from"`): **`ISOLATION_OK`**.
 - **Secret hygiene grep** (private-key PEM headers, Wokwi tokens, hardcoded Wi-Fi/app/cloud secret assignments): **`NO_SECRETS_FOUND`**.
 - **MCP audits:**
-  - `audit_traceability`: `files_scanned: 99`, `REQ: 28`, `ARCH: 17`, `TEST: 28`, **`reqs_missing_matching_test_id: []`**.
+  - `audit_traceability`: `files_scanned: 100`, `REQ: 28`, `ARCH: 17`, `TEST: 28`, **`reqs_missing_matching_test_id: []`**.
   - `check_governance_hygiene`: `ok: true`, `agents_md_bytes: 11232` (`< 12,000`), `issues: []`.
 - **MISRA / linter deviations:** None required.
 
@@ -144,8 +151,8 @@ b4650877e757e5ca9c67a3e4a000b22111df459811fe91568e4784d819ddf18b  build/esp32c3-
 
 | ID | Gap / Risk | Severity | Simulation Status (`[WOKWI SIM]`) | Physical Target (`[REQUIRES HARDWARE HIL]`) |
 |---|---|---|---|---|
-| `HIL-01` | Live Wokwi execution (`agent_smoke.yaml` / `master_smoke.yaml` + W1/W2 OTA) not executed in this VM because `WOKWI_CLI_TOKEN` and `wokwi-cli` are absent | Medium | Ready to run immediately via VS Code / `wokwi.com` / CI | Also verify on 2 real ESP32-C3 boards |
-| `HIL-02` | Dynamic heap high-water mark & `vinfast_ota_task` stack watermark during concurrent Wi-Fi + TLS + HTTP Range | Medium | Verify via Wokwi Heap Monitoring + RISC-V Stack Guard | Verify via `uxTaskGetStackHighWaterMark()` & `esp_get_minimum_free_heap_size()` |
+| `HIL-01` | Full W1/W2 live TCP OTA over `[[net.forward]]` / `host.wokwi.internal` requires Wokwi for VS Code Private IoT Gateway (`wokwi-cli v0.29.1` headless API does not tunnel local ports) | Medium | Smoke, NVS prov, TWDT panic/reboot, blank-`ota_1` rollback guard **VERIFIED**; CI runs via `.github/workflows/vinfast-ota-wokwi-ci.yml` | Verify full 2-node DoIP/UDS OTA on real ESP32-C3 boards |
+| `HIL-02` | Dynamic heap high-water mark & `vinfast_ota_task` stack watermark during concurrent Wi-Fi + TLS + HTTP Range | Medium | Idle/CLI lowest free heap verified: **`178,360` B** (agent), **`175,316` B** (master), steady `182,504–182,508` B after init | Measure under active TLS `3496` + HTTP `206` load via `uxTaskGetStackHighWaterMark()` |
 | `HIL-03` | Real `1,792 KiB` SPI flash erase latency & `NRC 0x78` cadence | Medium | Simulated timing (not silicon-accurate) | Measure actual `28 x 64 KiB` erase time on target flash IC |
 | `HIL-04` | Secure Boot V2 ROM verify, XTS-AES-128 Flash Encryption, NVS Encryption & signed bootloader size growth | High | **Not simulated by Wokwi** | Required on dedicated fusing DevKit with external HSM keys |
 | `HIL-05` | Physical OTP eFuse `SECURE_VERSION` anti-rollback burn (irreversible) | High | **Not simulated by Wokwi** | Required on dedicated fusing DevKit only |
@@ -164,7 +171,7 @@ bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh all
 
 ### 6.2 Wokwi Simulation Runbook (`[WOKWI SIM]` — Scenarios W1 / W2 / W3)
 
-> **Never commit `WOKWI_CLI_TOKEN` or test keys.** Export ephemeral keys in your local shell only.
+> **Never commit `WOKWI_CLI_TOKEN` or test keys.** In GitHub Actions, set `WOKWI_CLI_TOKEN` solely in repository Actions Secrets (`Settings > Secrets and variables > Actions`).
 
 1. **Generate ephemeral local test keys (outside git, e.g., `/tmp/vf_dev`):**
    ```bash
@@ -175,7 +182,7 @@ bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh all
    UDS27_KEY_HEX="$(openssl rand -hex 32)"
    ```
 2. **Scenario W1 — `EcuOtaAgent` (Wokwi for VS Code or `wokwi.com`):**
-   - **VS Code:** Open `customer_projects/automotive/vinfast_ota/wokwi/agent/diagram.json` (`wokwi.toml` loads `build/esp32c3-wokwi-agent/flasher_args.json` and forwards `localhost:13400 -> target:13400`).
+   - **VS Code:** Open `customer_projects/automotive/vinfast_ota/wokwi/agent/diagram.json` (`wokwi.toml` loads `build/esp32c3-wokwi-agent/flasher_args.json` and forwards `localhost:13400 -> target:13400` via Private IoT Gateway).
    - **Browser (`wokwi.com`):** Upload **`build/esp32c3-wokwi-agent/merged-wokwi-agent.bin`** (never upload plain `vinfast_ota_esp32c3.bin`, or OTA partitions vanish).
    - **Provision & arm via Wokwi Serial Monitor (`UART0`):**
      ```text
@@ -192,8 +199,8 @@ bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh all
        --firmware build/esp32c3-wokwi-agent/vinfast_ota_esp32c3.bin \
        --openssl-ecdsa-key /tmp/vf_dev/ota_priv.pem
      ```
-   - **Fault injection (Wokwi-only `vf_test`):** Run `vf_test wdt_stall` (verifies `15 s` TWDT panic & reboot) and `vf_test rollback` (verifies `esp_ota_mark_app_invalid_rollback_and_reboot()`).
-3. **Scenario W2 — `OtaMaster`:**
+   - **Fault injection (Wokwi-only `vf_test`):** Run `vf_test wdt_stall` (verifies `15 s` TWDT panic & reboot) and `vf_test rollback` (verifies blank-`ota_1` safety guard or rollback after flashing `ota_1`).
+3. **Scenario W2 — `OtaMaster` (Wokwi for VS Code Private IoT Gateway):**
    - Start PC HTTP `206` Range server + mock DoIP/UDS ECU + UDP `13400` responder:
      ```bash
      VF_UDS27_KEY_HEX="${UDS27_KEY_HEX}" python3 customer_projects/automotive/vinfast_ota/tools/bench_ota_server.py \
@@ -201,13 +208,18 @@ bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh all
        --openssl-ecdsa-key /tmp/vf_dev/ota_priv.pem
      ```
    - Open `wokwi/master/diagram.json` (connects to `host.wokwi.internal`), run `vf_state safe`, `vf_state heartbeat on`, `vf_ota start`.
-4. **Scenario W3 — Automated CI Smoke (`wokwi-cli` + Heap Monitoring):**
+4. **Scenario W3 — Automated CI Smoke (`wokwi-cli v0.29.1` + Heap Monitoring):**
+   Note: `--scenario` resolves relative to the project directory passed to `wokwi-cli`.
    ```bash
    export WOKWI_CLI_TOKEN="<your-token-from-env-or-ci-secret>"
    wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/agent \
-     --scenario customer_projects/automotive/vinfast_ota/wokwi/scenarios/agent_smoke.yaml
+     --scenario ../scenarios/agent_smoke.yaml --timeout 60000 --heap-min-free 40000
    wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/master \
-     --scenario customer_projects/automotive/vinfast_ota/wokwi/scenarios/master_smoke.yaml
+     --scenario ../scenarios/master_smoke.yaml --timeout 60000 --heap-min-free 40000
+   wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/agent \
+     --scenario ../scenarios/agent_fault_wdt.yaml --timeout 60000 --heap-min-free 40000
+   wokwi-cli customer_projects/automotive/vinfast_ota/wokwi/agent \
+     --scenario ../scenarios/agent_rollback_guard.yaml --timeout 45000 --heap-min-free 40000
    ```
 5. **USB Serial/JTAG Console Note:** Default Wokwi configs use `UART0`. To test `USB_SERIAL_JTAG` serial mode, build without `CONFIG_ESP_CONSOLE_UART_DEFAULT` and set `"serialInterface": "USB_SERIAL_JTAG"` (removing `$serialMonitor` wiring) in `diagram.json`.
 
