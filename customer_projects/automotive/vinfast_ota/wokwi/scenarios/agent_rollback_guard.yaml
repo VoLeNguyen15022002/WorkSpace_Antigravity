@@ -1,0 +1,11 @@
+name: EcuOtaAgent Blank ota_1 Rollback Guard
+version: 1
+author: vinfast_ota
+
+steps:
+  - wait-serial: "EcuOtaAgent ready"
+  - delay: 200ms
+  - write-serial: "vf_test rollback\r\n"
+  - wait-serial: "OK Wokwi rollback requested"
+  - wait-serial: "Rollback is not possible"
+  - wait-serial: "ERR rollback returned"

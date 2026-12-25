@@ -1,0 +1,18 @@
+name: EcuOtaAgent TWDT Fault Injection & Moving State Guard
+version: 1
+author: vinfast_ota
+
+steps:
+  - wait-serial: "Booting vinfast_ota_esp32c3"
+  - wait-serial: "EcuOtaAgent ready"
+  - delay: 300ms
+  - write-serial: "vf_state safe\r\n"
+  - wait-serial: "OK vf_state updated"
+  - write-serial: "vf_state moving\r\n"
+  - wait-serial: "OK vf_state updated"
+  - write-serial: "vf_status\r\n"
+  - wait-serial: "vstate=UNSAFE"
+  - write-serial: "vf_test wdt_stall\r\n"
+  - wait-serial: "OK Wokwi TWDT stall requested"
+  - wait-serial: "Task watchdog got triggered"
+  - wait-serial: "Booting vinfast_ota_esp32c3"

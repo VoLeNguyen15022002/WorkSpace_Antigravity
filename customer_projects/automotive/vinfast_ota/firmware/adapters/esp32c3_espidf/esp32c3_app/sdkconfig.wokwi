@@ -1,0 +1,14 @@
+# Wokwi pre-silicon simulation overlay (ESP32-C3 DevKitM-1, 4 MiB flash)
+# Loaded strictly on top of sdkconfig.defaults; never enables OTP eFuse burn.
+
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
+
+CONFIG_VF_OTA_WOKWI_SIM=y
+CONFIG_VF_OTA_REQUIRE_TLS=n
+CONFIG_VF_OTA_DOIP_TCP_PORT=13400
+CONFIG_VF_OTA_WDT_TIMEOUT_MS=15000
+CONFIG_VF_OTA_ALLOW_EFUSE_BURN=n
+CONFIG_VF_OTA_TARGET_HOST="host.wokwi.internal"
+CONFIG_VF_OTA_CAMPAIGN_URL="http://host.wokwi.internal:8000"

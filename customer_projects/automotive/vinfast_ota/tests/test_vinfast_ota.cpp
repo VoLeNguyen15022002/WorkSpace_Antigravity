@@ -1,7 +1,7 @@
 /**
  * @file test_vinfast_ota.cpp
  * @brief Unit, boundary, fault-injection, and 2-node Host Loopback E2E tests
- * covering TEST-001 through TEST-014 for customer_projects/automotive/vinfast_ota.
+ * covering TEST-001 through TEST-015 for customer_projects/automotive/vinfast_ota.
  */
 
 #include <gtest/gtest.h>
@@ -1200,6 +1200,382 @@ TEST_F(VinfastOtaLoopbackFixture, FaultInjectionEndToEnd_TEST014) {
     run_master_until_terminal();
     EXPECT_EQ(MasterState::kCompleted, master_.state());
     EXPECT_EQ(VF_FLASH_SLOT_B, flash_.active_slot);
+}
+
+// TEST-015: Complete 8-phase OTA firmware verification lifecycle covering
+// preconditions, auth, bank erase/transfer guards, 6-gate manifest/hash/sig
+// checks, pre-commit safety re-check, post-boot read-back confirmation,
+// ping-pong B->A fault rollback back to B, and clean B->A recovery onto A.
+TEST_F(VinfastOtaLoopbackFixture, FullMultiPhaseFirmwareVerificationLifecycle_TEST015) {
+    auto make_image = [](std::size_t size_bytes, std::uint8_t salt) {
+        std::vector<std::uint8_t> img(size_bytes, 0U);
+        for (std::size_t i = 0U; i < size_bytes; ++i) {
+            img[i] = static_cast<std::uint8_t>((i * 37U + salt * 13U + 7U) & 0xFFU);
+        }
+        return img;
+    };
+
+    auto make_signed_manifest = [](const std::vector<std::uint8_t>& img, std::uint32_t sec_ver,
+                                   std::uint16_t target_addr = VF_DOIP_ECU_ADDR_DEFAULT,
+                                   std::uint32_t declared_size_override = 0U,
+                                   bool corrupt_sig = false) {
+        vf_ota_manifest_t man{};
+        man.magic = VF_OTA_MANIFEST_MAGIC;
+        man.manifest_version = VF_OTA_MANIFEST_VERSION;
+        man.target_ecu_logical_addr = target_addr;
+        man.image_size_bytes = (declared_size_override > 0U)
+                                   ? declared_size_override
+                                   : static_cast<std::uint32_t>(img.size());
+        man.security_version = sec_ver;
+        man.signature_len = VF_CRYPTO_SIG_MAX_BYTES;
+        compute_fake_digest(img.data(), img.size(), man.sha256);
+        for (std::size_t i = 0U; i < VF_CRYPTO_SHA256_BYTES; ++i) {
+            man.signature[i] = static_cast<std::uint8_t>(man.sha256[i] ^ kTestSigByte);
+        }
+        if (corrupt_sig) {
+            man.signature[0] ^= 0xFFU;
+        }
+        return man;
+    };
+
+    auto send_verify = [&](const vf_ota_manifest_t& man, std::vector<std::uint8_t>& resp,
+                           bool flip_crc_byte = false) {
+        std::uint8_t wire[VF_OTA_MANIFEST_SERIALIZED_BYTES]{};
+        ASSERT_EQ(HAL_OK, serialize_manifest(man, wire, sizeof(wire)));
+        if (flip_crc_byte) {
+            wire[10] ^= 0x01U;
+        }
+        std::vector<std::uint8_t> req{0x31U, 0x01U, 0xFFU, 0x01U};
+        req.insert(req.end(), wire, wire + sizeof(wire));
+        send_uds(req, resp);
+    };
+
+    auto transfer_payload_for_verify = [&](const std::vector<std::uint8_t>& img) {
+        std::vector<std::uint8_t> resp;
+        send_uds({0x10U, 0x01U}, resp);
+        ASSERT_EQ(0x50U, resp[0]);
+        enter_unlocked_programming();
+        send_uds({0x31U, 0x01U, 0xFFU, 0x00U}, resp);
+        ASSERT_EQ(5U, resp.size());
+        ASSERT_EQ(0x71U, resp[0]);
+        ASSERT_EQ(0x00U, resp[4]);
+
+        const auto total = static_cast<std::uint32_t>(img.size());
+        send_uds({0x34U, 0x00U, 0x44U, 0x00U, 0x00U, 0x00U, 0x00U,
+                  static_cast<std::uint8_t>((total >> 24U) & 0xFFU),
+                  static_cast<std::uint8_t>((total >> 16U) & 0xFFU),
+                  static_cast<std::uint8_t>((total >> 8U) & 0xFFU),
+                  static_cast<std::uint8_t>(total & 0xFFU)},
+                 resp);
+        ASSERT_EQ(4U, resp.size());
+        ASSERT_EQ(0x74U, resp[0]);
+
+        std::size_t offset = 0U;
+        std::uint8_t bsc = 1U;
+        while (offset < img.size()) {
+            const std::size_t chunk_len =
+                std::min<std::size_t>(img.size() - offset, VF_FLASH_MAX_WRITE_CHUNK_BYTES);
+            std::vector<std::uint8_t> blk{0x36U, bsc};
+            blk.insert(blk.end(), img.begin() + static_cast<std::ptrdiff_t>(offset),
+                       img.begin() + static_cast<std::ptrdiff_t>(offset + chunk_len));
+            send_uds(blk, resp);
+            ASSERT_EQ(2U, resp.size());
+            ASSERT_EQ(0x76U, resp[0]);
+            ASSERT_EQ(bsc, resp[1]);
+            offset += chunk_len;
+            bsc = static_cast<std::uint8_t>(bsc + 1U);
+        }
+        send_uds({0x37U}, resp);
+        ASSERT_EQ(1U, resp.size());
+        ASSERT_EQ(0x77U, resp[0]);
+        ASSERT_EQ(AgentState::kTransferComplete, ecu_.state());
+    };
+
+    auto reset_vstate_safe = [&]() {
+        vstate_.speed_kmh_x10 = 0U;
+        vstate_.gear = VF_GEAR_PARK;
+        vstate_.hv_drive_active = 0U;
+        vstate_.lv_battery_mv = 13200U;
+        vstate_.age_ms = 10U;
+    };
+
+    // Phase 1: Vehicle preconditions fail-closed matrix (0x31 0x0203).
+    init_nodes();
+    std::vector<std::uint8_t> resp;
+    vstate_.speed_kmh_x10 = 5U;
+    send_uds({0x31U, 0x01U, 0x02U, 0x03U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_CONDITIONS_NOT_CORRECT, resp[2]);
+
+    reset_vstate_safe();
+    vstate_.gear = VF_GEAR_DRIVE;
+    send_uds({0x31U, 0x01U, 0x02U, 0x03U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_CONDITIONS_NOT_CORRECT, resp[2]);
+
+    reset_vstate_safe();
+    vstate_.hv_drive_active = 1U;
+    send_uds({0x31U, 0x01U, 0x02U, 0x03U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_CONDITIONS_NOT_CORRECT, resp[2]);
+
+    reset_vstate_safe();
+    vstate_.lv_battery_mv = 11500U;
+    send_uds({0x31U, 0x01U, 0x02U, 0x03U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_CONDITIONS_NOT_CORRECT, resp[2]);
+
+    reset_vstate_safe();
+    vstate_.age_ms = VF_VEHICLE_STATE_MAX_AGE_MS + 10U;
+    send_uds({0x31U, 0x01U, 0x02U, 0x03U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_CONDITIONS_NOT_CORRECT, resp[2]);
+
+    reset_vstate_safe();
+    send_uds({0x31U, 0x01U, 0x02U, 0x03U}, resp);
+    ASSERT_EQ(5U, resp.size());
+    EXPECT_EQ(0x71U, resp[0]);
+    EXPECT_EQ(0x00U, resp[4]);
+
+    // Phase 2: Session transitions & cryptographic SecurityAccess (0x10 + 0x27).
+    send_uds({0x10U, 0x02U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_SUBFUNC_NOT_IN_SESSION, resp[2]);
+
+    send_uds({0x10U, 0x03U}, resp);
+    ASSERT_EQ(0x50U, resp[0]);
+    EXPECT_EQ(AgentState::kExtendedSession, ecu_.state());
+
+    send_uds({0x10U, 0x02U}, resp);
+    ASSERT_EQ(0x50U, resp[0]);
+    EXPECT_EQ(AgentState::kProgrammingLocked, ecu_.state());
+
+    send_uds({0x31U, 0x01U, 0xFFU, 0x00U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_SECURITY_ACCESS_DENIED, resp[2]);
+
+    send_uds({0x27U, 0x01U}, resp);
+    ASSERT_EQ(2U + VF_CRYPTO_SEED_BYTES, resp.size());
+    std::vector<std::uint8_t> bad_key(2U + VF_CRYPTO_KEY_BYTES, 0x00U);
+    bad_key[0] = 0x27U;
+    bad_key[1] = 0x02U;
+    send_uds(bad_key, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_INVALID_KEY, resp[2]);
+
+    send_uds({0x27U, 0x01U}, resp);
+    ASSERT_EQ(2U + VF_CRYPTO_SEED_BYTES, resp.size());
+    std::uint8_t valid_key[VF_CRYPTO_KEY_BYTES]{};
+    ASSERT_EQ(HAL_OK, crypto_.iface.compute_security_key(crypto_.iface.ctx, &resp[2], valid_key));
+    std::vector<std::uint8_t> key_req{0x27U, 0x02U};
+    key_req.insert(key_req.end(), valid_key, valid_key + VF_CRYPTO_KEY_BYTES);
+    send_uds(key_req, resp);
+    ASSERT_EQ(2U, resp.size());
+    EXPECT_EQ(0x67U, resp[0]);
+    EXPECT_EQ(0x02U, resp[1]);
+    EXPECT_TRUE(ecu_.telemetry().security_unlocked);
+    EXPECT_EQ(AgentState::kProgrammingUnlocked, ecu_.state());
+
+    // Phase 3: Inactive bank erase, active-slot isolation & transfer protocol checks.
+    send_uds({0x31U, 0x01U, 0xFFU, 0x00U}, resp);
+    ASSERT_EQ(5U, resp.size());
+    EXPECT_EQ(0x71U, resp[0]);
+    EXPECT_EQ(AgentState::kErasedReady, ecu_.state());
+    EXPECT_FALSE(flash_.active_slot_modified);
+    EXPECT_TRUE(std::all_of(flash_.banks[VF_FLASH_SLOT_B].begin(),
+                            flash_.banks[VF_FLASH_SLOT_B].end(),
+                            [](std::uint8_t b) { return b == 0xFFU; }));
+
+    // 0x34 non-zero addr, zero size, oversize, and invalid format rejections.
+    send_uds({0x34U, 0x00U, 0x44U, 0x00U, 0x00U, 0x01U, 0x00U, 0x00U, 0x00U, 0x08U, 0x00U}, resp);
+    EXPECT_EQ(VF_UDS_NRC_REQUEST_OUT_OF_RANGE, resp[2]);
+    send_uds({0x34U, 0x00U, 0x44U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U}, resp);
+    EXPECT_EQ(VF_UDS_NRC_REQUEST_OUT_OF_RANGE, resp[2]);
+    send_uds({0x34U, 0x00U, 0x44U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x40U, 0x01U}, resp);
+    EXPECT_EQ(VF_UDS_NRC_REQUEST_OUT_OF_RANGE, resp[2]);
+    send_uds({0x34U, 0x01U, 0x44U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x08U, 0x00U}, resp);
+    EXPECT_EQ(VF_UDS_NRC_UPLOAD_DOWNLOAD_DENIED, resp[2]);
+
+    // Valid 0x34 for 2048 B -> wrong BSC rejected -> partial transfer -> premature 0x37 rejected.
+    send_uds({0x34U, 0x00U, 0x44U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x08U, 0x00U}, resp);
+    ASSERT_EQ(0x74U, resp[0]);
+    const std::vector<std::uint8_t> probe_2k = make_image(2048U, 1U);
+    std::vector<std::uint8_t> wrong_bsc{0x36U, 0x02U};
+    wrong_bsc.insert(wrong_bsc.end(), probe_2k.begin(), probe_2k.begin() + 1024);
+    send_uds(wrong_bsc, resp);
+    EXPECT_EQ(VF_UDS_NRC_WRONG_BLOCK_SEQ_COUNTER, resp[2]);
+
+    std::vector<std::uint8_t> blk1{0x36U, 0x01U};
+    blk1.insert(blk1.end(), probe_2k.begin(), probe_2k.begin() + 1024);
+    send_uds(blk1, resp);
+    ASSERT_EQ(0x76U, resp[0]);
+    ASSERT_EQ(0x01U, resp[1]);
+
+    send_uds({0x37U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_PROGRAMMING_FAILURE, resp[2]);
+    EXPECT_EQ(AgentState::kFaultSafeState, ecu_.state());
+    EXPECT_FALSE(flash_.has_pending);
+
+    // Phase 4: 6-gate firmware verification matrix (0x31 0xFF01) + clean v3 verification.
+    const std::vector<std::uint8_t> v3_image = make_image(4096U, 3U);
+    const vf_ota_manifest_t v3_manifest = make_signed_manifest(v3_image, 3U);
+
+    // Gate 4.1: Corrupted manifest CRC-32.
+    transfer_payload_for_verify(v3_image);
+    send_verify(v3_manifest, resp, true);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_PROGRAMMING_FAILURE, resp[2]);
+    EXPECT_EQ(AgentState::kFaultSafeState, ecu_.state());
+    EXPECT_FALSE(flash_.has_pending);
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+
+    // Gate 4.2: Target ECU logical address mismatch.
+    transfer_payload_for_verify(v3_image);
+    send_verify(make_signed_manifest(v3_image, 3U, 0x0101U), resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_PROGRAMMING_FAILURE, resp[2]);
+    EXPECT_EQ(AgentState::kFaultSafeState, ecu_.state());
+    EXPECT_FALSE(flash_.has_pending);
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+
+    // Gate 4.3: Image byte-size mismatch.
+    transfer_payload_for_verify(v3_image);
+    send_verify(make_signed_manifest(v3_image, 3U, VF_DOIP_ECU_ADDR_DEFAULT, 4096U + 16U), resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_PROGRAMMING_FAILURE, resp[2]);
+    EXPECT_EQ(AgentState::kFaultSafeState, ecu_.state());
+    EXPECT_FALSE(flash_.has_pending);
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+
+    // Gate 4.4: Anti-rollback downgrade (security_version 1 < min_security_version 2).
+    transfer_payload_for_verify(v3_image);
+    send_verify(make_signed_manifest(v3_image, 1U), resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_PROGRAMMING_FAILURE, resp[2]);
+    EXPECT_EQ(AgentState::kFaultSafeState, ecu_.state());
+    EXPECT_FALSE(flash_.has_pending);
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+
+    // Gate 4.5: Payload bit-flip / SHA-256 digest mismatch.
+    std::vector<std::uint8_t> tampered_image = v3_image;
+    tampered_image[2048] ^= 0x01U;
+    transfer_payload_for_verify(tampered_image);
+    send_verify(v3_manifest, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_PROGRAMMING_FAILURE, resp[2]);
+    EXPECT_EQ(AgentState::kFaultSafeState, ecu_.state());
+    EXPECT_FALSE(flash_.has_pending);
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+
+    // Gate 4.6: Invalid asymmetric signature.
+    transfer_payload_for_verify(v3_image);
+    send_verify(make_signed_manifest(v3_image, 3U, VF_DOIP_ECU_ADDR_DEFAULT, 0U, true), resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_PROGRAMMING_FAILURE, resp[2]);
+    EXPECT_EQ(AgentState::kFaultSafeState, ecu_.state());
+    EXPECT_FALSE(flash_.has_pending);
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+
+    // Gate 4.7: Clean v3 firmware passes all verification checks.
+    transfer_payload_for_verify(v3_image);
+    send_verify(v3_manifest, resp);
+    ASSERT_EQ(5U, resp.size());
+    EXPECT_EQ(0x71U, resp[0]);
+    EXPECT_EQ(0x00U, resp[4]);
+    EXPECT_EQ(AgentState::kVerifiedPendingCommit, ecu_.state());
+
+    // Phase 5: Pre-commit safety re-check, dual-bank commit (0x31 0xFF02) & HardReset (0x11 0x01).
+    send_uds({0x11U, 0x01U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_REQUEST_SEQUENCE_ERR, resp[2]);
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+
+    vstate_.hv_drive_active = 1U;
+    send_uds({0x31U, 0x01U, 0xFFU, 0x02U}, resp);
+    EXPECT_EQ(0x7FU, resp[0]);
+    EXPECT_EQ(VF_UDS_NRC_CONDITIONS_NOT_CORRECT, resp[2]);
+    EXPECT_EQ(AgentState::kVerifiedPendingCommit, ecu_.state());
+    EXPECT_FALSE(flash_.has_pending);
+
+    vstate_.hv_drive_active = 0U;
+    send_uds({0x31U, 0x01U, 0xFFU, 0x02U}, resp);
+    ASSERT_EQ(5U, resp.size());
+    EXPECT_EQ(0x71U, resp[0]);
+    EXPECT_EQ(0x00U, resp[4]);
+    EXPECT_TRUE(flash_.has_pending);
+    EXPECT_EQ(VF_FLASH_SLOT_B, flash_.pending_slot);
+    EXPECT_EQ(3U, flash_.pending_security_version);
+
+    send_uds({0x11U, 0x01U}, resp);
+    ASSERT_EQ(2U, resp.size());
+    EXPECT_EQ(0x51U, resp[0]);
+    EXPECT_EQ(0x01U, resp[1]);
+    EXPECT_EQ(AgentState::kResetScheduled, ecu_.state());
+
+    ASSERT_EQ(HAL_OK, flash_.iface.trigger_reset(flash_.iface.ctx));
+    EXPECT_EQ(VF_FLASH_SLOT_B, flash_.active_slot);
+    EXPECT_FALSE(flash_.has_pending);
+
+    // Phase 6: Post-boot flash read-back & health confirmation on Slot B.
+    std::vector<std::uint8_t> readback(v3_image.size(), 0U);
+    ASSERT_EQ(HAL_OK, flash_.iface.read_chunk(flash_.iface.ctx, VF_FLASH_SLOT_B, 0U,
+                                              readback.data(), readback.size(), 100U));
+    EXPECT_EQ(v3_image, readback);
+
+    nvm_ecu_.seed_boot_record(1U, false);
+    init_nodes(true, VF_UDS_MAX_BLOCK_LENGTH, false);
+    const std::uint32_t confirm_before = flash_.confirm_calls;
+    EXPECT_EQ(HAL_OK, ecu_.confirm_post_boot_health());
+    EXPECT_TRUE(ecu_.telemetry().post_boot_confirmed);
+    EXPECT_EQ(confirm_before + 1U, flash_.confirm_calls);
+    EXPECT_EQ(embedded::core::SupervisorState::kNormal, ecu_.supervisor_state());
+    EXPECT_EQ(HAL_OK, flash_.iface.commit_security_version(flash_.iface.ctx, 3U, 100U));
+    EXPECT_EQ(3U, flash_.min_security_version);
+
+    // Phase 7: Ping-pong Slot B -> Slot A campaign (v4) + post-boot fault rollback to Slot B.
+    source_.image = make_image(3072U, 4U);
+    source_.manifest = make_signed_manifest(source_.image, 4U);
+    ASSERT_EQ(HAL_OK, master_.start_campaign());
+    run_master_until_terminal();
+    EXPECT_EQ(MasterState::kCompleted, master_.state());
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+    ASSERT_EQ(HAL_OK, flash_.iface.read_chunk(flash_.iface.ctx, VF_FLASH_SLOT_B, 0U,
+                                              readback.data(), readback.size(), 100U));
+    EXPECT_EQ(v3_image, readback);
+
+    nvm_ecu_.seed_boot_record(4U, false);  // Exceeds max_boot_attempts = 3.
+    init_nodes(true, VF_UDS_MAX_BLOCK_LENGTH, false);
+    const std::uint32_t rb_before = flash_.rollback_calls;
+    EXPECT_NE(HAL_OK, ecu_.confirm_post_boot_health());
+    EXPECT_EQ(rb_before + 1U, flash_.rollback_calls);
+    EXPECT_EQ(VF_FLASH_SLOT_B, flash_.active_slot);
+    EXPECT_EQ(AgentState::kFaultSafeState, ecu_.state());
+    ASSERT_EQ(HAL_OK, flash_.iface.read_chunk(flash_.iface.ctx, VF_FLASH_SLOT_B, 0U,
+                                              readback.data(), readback.size(), 100U));
+    EXPECT_EQ(v3_image, readback);
+
+    // Phase 8: Clean recovery campaign Slot B -> Slot A (v5, partial trailing block) & confirm.
+    nvm_ecu_.seed_boot_record(0U, true);
+    init_nodes();
+    source_.image = make_image(2560U, 5U);  // 2 * 1024 + 512 B partial block.
+    source_.manifest = make_signed_manifest(source_.image, 5U);
+    ASSERT_EQ(HAL_OK, master_.start_campaign());
+    run_master_until_terminal();
+    EXPECT_EQ(MasterState::kCompleted, master_.state());
+    EXPECT_EQ(VF_FLASH_SLOT_A, flash_.active_slot);
+
+    std::vector<std::uint8_t> readback_v5(source_.image.size(), 0U);
+    ASSERT_EQ(HAL_OK, flash_.iface.read_chunk(flash_.iface.ctx, VF_FLASH_SLOT_A, 0U,
+                                              readback_v5.data(), readback_v5.size(), 100U));
+    EXPECT_EQ(source_.image, readback_v5);
+
+    nvm_ecu_.seed_boot_record(1U, false);
+    init_nodes(true, VF_UDS_MAX_BLOCK_LENGTH, false);
+    EXPECT_EQ(HAL_OK, ecu_.confirm_post_boot_health());
+    EXPECT_TRUE(ecu_.telemetry().post_boot_confirmed);
+    EXPECT_EQ(embedded::core::SupervisorState::kNormal, ecu_.supervisor_state());
+    EXPECT_FALSE(flash_.active_slot_modified);
 }
 
 }  // namespace

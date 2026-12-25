@@ -57,6 +57,7 @@ struct EcuOtaAgentConfig {
     std::uint16_t max_block_length{VF_UDS_MAX_BLOCK_LENGTH};
     std::uint32_t io_timeout_ms{200U};
     std::uint32_t flash_timeout_ms{500U};
+    std::uint32_t response_pending_interval_ms{2000U};
     std::uint16_t rid_check_preconditions{VF_UDS_RID_CHECK_PRECONDITIONS};
     std::uint16_t rid_erase_inactive_bank{VF_UDS_RID_ERASE_INACTIVE_BANK};
     std::uint16_t rid_verify_image{VF_UDS_RID_VERIFY_IMAGE};
@@ -164,6 +165,7 @@ class EcuOtaAgent {
     [[nodiscard]] hal_status_t handle_doip_routing_act(std::size_t rx_len) noexcept;
     [[nodiscard]] hal_status_t handle_doip_diag_msg(std::size_t rx_len) noexcept;
     void send_generic_nack(std::uint8_t nack_code) noexcept;
+    void send_response_pending(std::uint8_t sid) noexcept;
 
     EcuOtaAgentHal hal_{};
     EcuOtaAgentConfig config_{};
@@ -179,6 +181,7 @@ class EcuOtaAgent {
     bool slot_committed_{false};
     bool reset_pending_{false};
     bool sha_active_{false};
+    std::uint16_t active_diag_tester_addr_{0U};
     std::uint32_t erase_next_offset_{0U};
     std::uint32_t write_offset_{0U};
     std::uint8_t rx_buf_[VF_DOIP_MAX_PACKET_BYTES]{};

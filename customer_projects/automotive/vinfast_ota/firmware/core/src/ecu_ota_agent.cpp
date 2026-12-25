@@ -82,7 +82,8 @@ bool agent_config_is_valid(const EcuOtaAgentConfig& cfg) noexcept {
     const bool block_ok =
         (cfg.max_block_length >= 4U) && (cfg.max_block_length <= VF_UDS_MAX_BLOCK_LENGTH);
     const bool timers_ok = (cfg.s3_timeout_ms > 0U) && (cfg.io_timeout_ms > 0U) &&
-                           (cfg.flash_timeout_ms > 0U) && (cfg.security_max_attempts >= 1U);
+                           (cfg.flash_timeout_ms > 0U) && (cfg.response_pending_interval_ms > 0U) &&
+                           (cfg.security_max_attempts >= 1U);
     return ecu_ok && tester_ok && block_ok && timers_ok;
 }
 
@@ -105,6 +106,7 @@ hal_status_t EcuOtaAgent::init(const EcuOtaAgentHal& hal,
     slot_committed_ = false;
     reset_pending_ = false;
     sha_active_ = false;
+    active_diag_tester_addr_ = 0U;
     erase_next_offset_ = 0U;
     write_offset_ = 0U;
 
@@ -459,6 +461,7 @@ void EcuOtaAgent::handle_routine_erase(std::uint64_t now_ms,
         return;
     }
     std::uint32_t offset = 0U;
+    std::uint64_t last_pending_ms = now_ms;
     while (offset < inactive_slot_.size_bytes) {
         const hal_status_t er_st = hal_.flash_bank->erase_sector(
             hal_.flash_bank->ctx, inactive_slot_.slot, offset, config_.flash_timeout_ms);
@@ -468,6 +471,15 @@ void EcuOtaAgent::handle_routine_erase(std::uint64_t now_ms,
             write_nrc(VF_UDS_SID_ROUTINE_CONTROL, UdsNrc::kGeneralProgrammingFailure, telemetry_,
                       out_resp, out_resp_len);
             return;
+        }
+        std::uint64_t cur_ms = last_pending_ms;
+        if (tcp_connected_ && hal_status_is_ok(hal_.clock->now_ms(hal_.clock->ctx, &cur_ms)) &&
+            (cur_ms >= last_pending_ms) &&
+            ((cur_ms - last_pending_ms) >=
+             static_cast<std::uint64_t>(config_.response_pending_interval_ms))) {
+            send_response_pending(VF_UDS_SID_ROUTINE_CONTROL);
+            last_pending_ms = cur_ms;
+            telemetry_.last_activity_ms = cur_ms;
         }
         const std::uint32_t remain = inactive_slot_.size_bytes - offset;
         const std::uint32_t step =
@@ -880,6 +892,21 @@ void EcuOtaAgent::send_generic_nack(std::uint8_t nack_code) noexcept {
     }
 }
 
+void EcuOtaAgent::send_response_pending(std::uint8_t sid) noexcept {
+    if (!tcp_connected_ || (active_diag_tester_addr_ == 0U)) {
+        return;
+    }
+    const std::uint8_t uds[3]{VF_UDS_SID_NEGATIVE_RESPONSE, sid, VF_UDS_NRC_RESPONSE_PENDING};
+    std::uint8_t pkt[24]{};
+    std::size_t pkt_len = 0U;
+    const DoipDiagnosticHeader addr{config_.ecu_logical_addr, active_diag_tester_addr_};
+    if (hal_status_is_ok(
+            encode_diag_msg(addr, &uds[0], sizeof(uds), &pkt[0], sizeof(pkt), pkt_len))) {
+        static_cast<void>(hal_.doip_transport->tcp_send(hal_.doip_transport->ctx, &pkt[0], pkt_len,
+                                                        config_.io_timeout_ms));
+    }
+}
+
 void EcuOtaAgent::service_udp_discovery() noexcept {
     vf_doip_endpoint_t src{};
     std::size_t udp_len = 0U;
@@ -966,8 +993,10 @@ hal_status_t EcuOtaAgent::handle_doip_diag_msg(std::size_t rx_len) noexcept {
     }
 
     std::size_t resp_len = 0U;
+    active_diag_tester_addr_ = addr.source_addr;
     const hal_status_t uds_st = handle_uds_request(uds_req, uds_len, &tx_buf_[kDoipDiagPrefixBytes],
                                                    kMaxUdsPayloadBytes, resp_len);
+    active_diag_tester_addr_ = 0U;
     if (!hal_status_is_ok(uds_st)) {
         return uds_st;
     }

@@ -1,0 +1,11 @@
+# Wokwi Scenario W2: OtaMaster (ESP32-C3 DevKitM-1, 4 MiB Dual-Bank OTA)
+# Requires out-of-tree build:
+#   bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh wokwi-master
+# Outgoing connections target host.wokwi.internal (HTTP 206 campaign server & --mock-ecu DoIP peer).
+# For browser upload on wokwi.com, use build/esp32c3-wokwi-master/merged-wokwi-master.bin.
+
+[wokwi]
+version = 1
+firmware = "../../../../../build/esp32c3-wokwi-master/flasher_args.json"
+elf = "../../../../../build/esp32c3-wokwi-master/vinfast_ota_esp32c3.elf"
+rfc2217ServerPort = 4001

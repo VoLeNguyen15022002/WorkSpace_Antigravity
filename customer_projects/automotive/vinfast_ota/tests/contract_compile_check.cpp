@@ -1,11 +1,16 @@
 /**
  * @file contract_compile_check.cpp
  * @brief Strict C++17 (-fno-exceptions -fno-rtti) compile-only verification
- * for vinfast_ota HAL and core interface contracts.
+ * for vinfast_ota HAL, core, and ESP32-C3 adapter interface contracts.
  */
 
 #include <type_traits>
 
+#include "esp32c3_espidf/vf_doip_framing.h"
+#include "esp32c3_espidf/vf_esp32c3_config.h"
+#include "esp32c3_espidf/vf_esp32c3_hal.h"
+#include "esp32c3_espidf/vf_http_range_helper.h"
+#include "esp32c3_espidf/vf_vehicle_state_store.h"
 #include "vinfast_ota_core/doip_codec.hpp"
 #include "vinfast_ota_core/ecu_ota_agent.hpp"
 #include "vinfast_ota_core/ota_master.hpp"
@@ -41,6 +46,10 @@ using vinfast::ota::UdsSession;
 
 static_assert(sizeof(EcuOtaAgent) <= 4096U, "EcuOtaAgent must fit in 4096-byte static RAM budget");
 static_assert(sizeof(OtaMaster) <= 4096U, "OtaMaster must fit in 4096-byte static RAM budget");
+static_assert(VF_ESP32C3_TASK_STACK_BYTES == 6144U, "vinfast_ota_task stack must be 6144 bytes");
+static_assert(VF_ESP32C3_CONSOLE_STACK_BYTES == 4096U, "console REPL stack must be 4096 bytes");
+static_assert(VF_HTTP_RANGE_HEADER_MAX_BYTES == 64U, "Range header buffer must be 64 bytes");
+static_assert(VF_HTTP_URL_JOIN_MAX_BYTES == 160U, "Joined URL buffer must be 160 bytes");
 
 static_assert(!std::is_copy_constructible_v<EcuOtaAgent>, "EcuOtaAgent must be non-copyable");
 static_assert(!std::is_move_constructible_v<EcuOtaAgent>, "EcuOtaAgent must be non-movable");
@@ -118,6 +127,22 @@ static_assert(std::is_same_v<decltype(&vinfast::ota::decode_doip_header), Decode
 static_assert(std::is_same_v<decltype(&vinfast::ota::encode_diag_msg), EncodeDiagFn>);
 static_assert(std::is_same_v<decltype(&vinfast::ota::decode_diag_msg), DecodeDiagFn>);
 
+using EspHalInitFn = hal_status_t (*)(const vf_esp32c3_runtime_config_t*,
+                                      vf_esp32c3_hal_full_bundle_t*);
+using EspHalDeinitFn = void (*)(vf_esp32c3_hal_full_bundle_t*);
+using DoipRecvFrameFn =
+    hal_status_t (*)(const vf_stream_io_t*, uint8_t*, size_t, size_t*, uint32_t);
+using VstateReadFn = hal_status_t (*)(const vf_vehicle_state_store_t*,
+                                      uint64_t,
+                                      vf_vehicle_state_t*);
+using HttpValidateFn = hal_status_t (*)(int, uint32_t, size_t, const char*, int64_t, size_t*);
+
+static_assert(std::is_same_v<decltype(&vf_esp32c3_hal_init), EspHalInitFn>);
+static_assert(std::is_same_v<decltype(&vf_esp32c3_hal_deinit), EspHalDeinitFn>);
+static_assert(std::is_same_v<decltype(&vf_doip_stream_recv_frame), DoipRecvFrameFn>);
+static_assert(std::is_same_v<decltype(&vf_vehicle_state_store_read), VstateReadFn>);
+static_assert(std::is_same_v<decltype(&vf_http_validate_range_response), HttpValidateFn>);
+
 }  // namespace
 
 bool vinfast_ota_core_contract_cpp17_verify(const EcuOtaAgentHal& agent_hal,
@@ -129,7 +154,11 @@ bool vinfast_ota_core_contract_cpp17_verify(const EcuOtaAgentHal& agent_hal,
                                             const DoipRoutingActivationResponse& ra_resp,
                                             const DoipDiagnosticAck& diag_ack,
                                             const AgentTelemetry& a_tel,
-                                            const MasterTelemetry& m_tel) noexcept;
+                                            const MasterTelemetry& m_tel,
+                                            const vf_esp32c3_runtime_config_t& esp_cfg,
+                                            const vf_stream_io_t& stream_io,
+                                            const vf_esp32c3_hal_full_bundle_t& full_bundle,
+                                            vf_esp32c3_node_role_t role) noexcept;
 
 bool vinfast_ota_core_contract_cpp17_verify(const EcuOtaAgentHal& agent_hal,
                                             const OtaMasterHal& master_hal,
@@ -140,7 +169,11 @@ bool vinfast_ota_core_contract_cpp17_verify(const EcuOtaAgentHal& agent_hal,
                                             const DoipRoutingActivationResponse& ra_resp,
                                             const DoipDiagnosticAck& diag_ack,
                                             const AgentTelemetry& a_tel,
-                                            const MasterTelemetry& m_tel) noexcept {
+                                            const MasterTelemetry& m_tel,
+                                            const vf_esp32c3_runtime_config_t& esp_cfg,
+                                            const vf_stream_io_t& stream_io,
+                                            const vf_esp32c3_hal_full_bundle_t& full_bundle,
+                                            vf_esp32c3_node_role_t role) noexcept {
     return hal_clock_is_valid(agent_hal.clock) && hal_watchdog_is_valid(agent_hal.watchdog) &&
            hal_nvm_is_valid(agent_hal.nvm) &&
            vf_hal_doip_is_valid_server(agent_hal.doip_transport) &&
@@ -150,8 +183,11 @@ bool vinfast_ota_core_contract_cpp17_verify(const EcuOtaAgentHal& agent_hal,
            vf_hal_doip_is_valid_client(master_hal.doip_transport) &&
            vf_hal_campaign_source_is_valid(master_hal.campaign_source) &&
            (agent_cfg.max_block_length == VF_UDS_MAX_BLOCK_LENGTH) &&
+           (agent_cfg.response_pending_interval_ms == 2000U) &&
            (master_cfg.p2_timeout_ms == VF_UDS_P2_SERVER_MAX_MS) && (ann.logical_address == 0U) &&
            (ra_req.source_address == 0U) && (ra_resp.response_code == 0U) &&
            (diag_ack.ack_code == 0U) && (a_tel.state == AgentState::kIdleDefault) &&
-           (m_tel.state == MasterState::kIdle);
+           (m_tel.state == MasterState::kIdle) && vf_esp32c3_runtime_config_is_valid(&esp_cfg) &&
+           vf_stream_io_is_valid(&stream_io) &&
+           vf_esp32c3_hal_full_bundle_is_valid(&full_bundle, role);
 }

@@ -1,0 +1,19 @@
+name: EcuOtaAgent Wokwi Smoke Test (Scenario W1 / W3)
+version: 1
+author: vinfast_ota
+
+steps:
+  - wait-serial: "Booting vinfast_ota_esp32c3"
+  - wait-serial: "EcuOtaAgent ready"
+  - delay: 500ms
+  - write-serial: "vf_status\r\n"
+  - wait-serial: "role=EcuOtaAgent"
+  - wait-serial: "vstate=UNSAFE"
+  - write-serial: "vf_state safe\r\n"
+  - wait-serial: "OK vf_state updated"
+  - write-serial: "vf_state heartbeat on\r\n"
+  - wait-serial: "OK vf_state updated"
+  - write-serial: "vf_status\r\n"
+  - wait-serial: "vstate=SAFE"
+  - write-serial: "vf_prov show\r\n"
+  - wait-serial: "uds27_key="

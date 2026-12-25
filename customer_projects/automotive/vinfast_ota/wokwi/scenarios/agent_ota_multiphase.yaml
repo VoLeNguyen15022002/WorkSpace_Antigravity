@@ -1,0 +1,29 @@
+name: EcuOtaAgent Full 7-Phase OTA Firmware Verification & Dual-Bank Rollback (TEST-115)
+version: 1
+author: vinfast_ota
+
+steps:
+  - wait-serial: "EcuOtaAgent ready (slot=ota_0 tls=0 confirm=0)"
+  - delay: 200ms
+  - write-serial: "vf_test ota_phases\r\n"
+  - wait-serial: "OK Wokwi multi-phase OTA test requested"
+  - wait-serial: "PHASE1_PASS"
+  - wait-serial: "PHASE2_PASS"
+  - wait-serial: "PHASE3_PASS"
+  - wait-serial: "GATE4A_BAD_CRC_REJECTED"
+  - wait-serial: "GATE4B_BAD_ECU_ADDR_REJECTED"
+  - wait-serial: "GATE4C_BAD_SIZE_REJECTED"
+  - wait-serial: "GATE4D_BAD_SHA256_REJECTED"
+  - wait-serial: "GATE4E_BAD_ECDSA_SIG_REJECTED"
+  - wait-serial: "PHASE4_PASS"
+  - wait-serial: "PHASE5_PASS"
+  - wait-serial: "EcuOtaAgent ready (slot=ota_1 tls=0 confirm=0)"
+  - delay: 300ms
+  - write-serial: "vf_status\r\n"
+  - wait-serial: "slot=ota_1"
+  - write-serial: "vf_test rollback\r\n"
+  - wait-serial: "Rollback to previously worked partition. Restart."
+  - wait-serial: "EcuOtaAgent ready (slot=ota_0 tls=0 confirm=0)"
+  - delay: 300ms
+  - write-serial: "vf_status\r\n"
+  - wait-serial: "slot=ota_0"

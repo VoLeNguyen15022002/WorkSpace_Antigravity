@@ -1,0 +1,83 @@
+menu "VinFast DoIP/UDS OTA (ESP32-C3)"
+
+    choice VF_OTA_ROLE
+        prompt "Firmware node role"
+        default VF_OTA_ROLE_AGENT
+        help
+            Select whether this firmware builds as target EcuOtaAgent or OtaMaster.
+
+        config VF_OTA_ROLE_AGENT
+            bool "EcuOtaAgent (DoIP/UDS Server + Dual-Bank Updater)"
+        config VF_OTA_ROLE_MASTER
+            bool "OtaMaster (DoIP/UDS Client + HTTP Range Streamer)"
+    endchoice
+
+    choice VF_OTA_WIFI_MODE
+        prompt "Default Wi-Fi operating mode (overridable via NVS vf_net)"
+        default VF_OTA_WIFI_MODE_STA
+
+        config VF_OTA_WIFI_MODE_STA
+            bool "Wi-Fi Station (router or Wokwi-GUEST)"
+        config VF_OTA_WIFI_MODE_SOFTAP
+            bool "Wi-Fi SoftAP (physical bench OtaMaster AP only)"
+    endchoice
+
+    config VF_OTA_REQUIRE_TLS
+        bool "Require ESP-TLS mTLS on DoIP TCP port 3496"
+        default y
+        help
+            Enabled by default for production security. May be set to n only on
+            isolated bench or Wokwi networks (switches default port to TCP 13400).
+
+    config VF_OTA_ALLOW_EFUSE_BURN
+        bool "Allow OTP eFuse anti-rollback burn (IRREVERSIBLE)"
+        default n
+        help
+            Keep disabled on bench and Wokwi. Never enable during simulation.
+
+    config VF_OTA_WOKWI_SIM
+        bool "Enable Wokwi pre-silicon simulation overlay"
+        default n
+        help
+            Allows Wokwi-GUEST fallback only when NVS Wi-Fi SSID is empty, raises
+            default TWDT to 15000 ms, and enables vf_test fault-injection CLI.
+
+    config VF_OTA_DOIP_UDP_PORT
+        int "DoIP UDP discovery port"
+        range 1 65535
+        default 13400
+
+    config VF_OTA_DOIP_TCP_PORT
+        int "DoIP TCP data port (3496 TLS / 13400 bench)"
+        range 1 65535
+        default 3496
+
+    config VF_OTA_TARGET_HOST
+        string "Default OtaMaster target ECU IPv4 (overridable via NVS vf_net)"
+        default ""
+
+    config VF_OTA_TARGET_PORT
+        int "Default OtaMaster target ECU port (0 = use DoIP TCP port)"
+        range 0 65535
+        default 0
+
+    config VF_OTA_CAMPAIGN_URL
+        string "Default OtaMaster campaign base URL (overridable via NVS vf_net)"
+        default ""
+
+    config VF_OTA_WDT_TIMEOUT_MS
+        int "Task watchdog timeout in ms (15000 recommended on Wokwi)"
+        range 1000 30000
+        default 5000
+
+    config VF_OTA_ECU_LOGICAL_ADDR
+        hex "DoIP ECU logical address"
+        range 0x0001 0x0DFF
+        default 0x0100
+
+    config VF_OTA_TESTER_LOGICAL_ADDR
+        hex "DoIP Tester/Master logical address"
+        range 0x0E00 0x0FFF
+        default 0x0E00
+
+endmenu

@@ -1,0 +1,22 @@
+# Wokwi Scenario W1: EcuOtaAgent (ESP32-C3 DevKitM-1, 4 MiB Dual-Bank OTA)
+# Requires out-of-tree build:
+#   bash customer_projects/automotive/vinfast_ota/tools/build_esp32c3_docker.sh wokwi-agent
+# Note: Wokwi for VS Code / wokwi-cli load flasher_args.json (custom partition table + otadata).
+#       For browser upload on wokwi.com, use build/esp32c3-wokwi-agent/merged-wokwi-agent.bin.
+
+[wokwi]
+version = 1
+firmware = "../../../../../build/esp32c3-wokwi-agent/flasher_args.json"
+elf = "../../../../../build/esp32c3-wokwi-agent/vinfast_ota_esp32c3.elf"
+rfc2217ServerPort = 4000
+
+# Forward host PC TCP 13400 -> Wokwi EcuOtaAgent DoIP TCP 13400 (Private IoT Gateway).
+# Wokwi [[net.forward]] supports at most ONE Wi-Fi board per diagram.json (DEC-107).
+[[net.forward]]
+from = "localhost:13400"
+to = "target:13400"
+
+# Optional mTLS bench forward when CONFIG_VF_OTA_REQUIRE_TLS=y and certs are provisioned via NVS:
+# [[net.forward]]
+# from = "localhost:3496"
+# to = "target:3496"
